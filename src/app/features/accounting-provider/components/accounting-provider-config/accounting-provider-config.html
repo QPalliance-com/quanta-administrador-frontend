@@ -16,7 +16,7 @@
             (ngModelChange)="onProviderChange($event)"
             [disabled]="locked()"
             [loading]="loading() || loadingProviders()"
-            [pTooltip]="locked() ? 'El proveedor no se puede cambiar mientras esté activo' : ''"
+            [pTooltip]="locked() ? 'El proveedor no se puede cambiar mientras la empresa tenga una configuración' : ''"
             appendTo="body"
             styleClass="w-full"
         />
