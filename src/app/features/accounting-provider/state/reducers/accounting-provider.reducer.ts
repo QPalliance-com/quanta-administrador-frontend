@@ -11,6 +11,8 @@ export interface AccountingProviderState {
     error: string | null;
     saving: AccountingEnvironment | null;
     saveError: { environment: AccountingEnvironment; message: string } | null;
+    savingQuanta: boolean;
+    quantaError: string | null;
 }
 
 export const initialState: AccountingProviderState = {
@@ -21,7 +23,9 @@ export const initialState: AccountingProviderState = {
     loadingProviders: false,
     error: null,
     saving: null,
-    saveError: null
+    saveError: null,
+    savingQuanta: false,
+    quantaError: null
 };
 
 export const accountingProviderReducer = createReducer(
@@ -49,6 +53,14 @@ export const accountingProviderReducer = createReducer(
         ...state,
         saving: null,
         saveError: inline ? { environment, message } : null
+    })),
+
+    on(AccountingProviderActions.saveQuantaStartDate, (state) => ({ ...state, savingQuanta: true, quantaError: null })),
+    on(AccountingProviderActions.saveQuantaStartDateSuccess, (state) => ({ ...state, savingQuanta: false, quantaError: null })),
+    on(AccountingProviderActions.saveQuantaStartDateFailure, (state, { message, inline }) => ({
+        ...state,
+        savingQuanta: false,
+        quantaError: inline ? message : null
     })),
 
     on(AccountingProviderActions.reset, () => initialState)

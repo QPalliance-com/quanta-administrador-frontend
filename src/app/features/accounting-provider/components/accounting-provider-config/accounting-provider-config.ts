@@ -5,6 +5,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { Store } from '@ngrx/store';
 import { Actions, ofType } from '@ngrx/effects';
 import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
@@ -16,8 +17,10 @@ import {
     selectAccountingLoading,
     selectAccountingLoadingProviders,
     selectAccountingProviders,
+    selectAccountingQuantaError,
     selectAccountingSaveError,
     selectAccountingSaving,
+    selectAccountingSavingQuanta,
     selectConfigStatus,
     selectProviderLocked
 } from '../../state/selectors/accounting-provider.selectors';
@@ -27,7 +30,7 @@ import {
     selector: 'app-accounting-provider-config',
     templateUrl: './accounting-provider-config.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, SelectModule, TagModule, TooltipModule]
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, DatePickerModule, InputTextModule, SelectModule, TagModule, TooltipModule]
 })
 export class AccountingProviderConfigComponent implements OnInit, OnDestroy {
     private store = inject(Store);
@@ -46,6 +49,12 @@ export class AccountingProviderConfigComponent implements OnInit, OnDestroy {
     saving = toSignal(this.store.select(selectAccountingSaving), { initialValue: null });
     saveError = toSignal(this.store.select(selectAccountingSaveError), { initialValue: null });
 
+    savingQuanta = toSignal(this.store.select(selectAccountingSavingQuanta), { initialValue: false });
+    quantaError = toSignal(this.store.select(selectAccountingQuantaError), { initialValue: null });
+
+    // Mes elegido en el datepicker (null = sin elegir); se envía como el día 1 de ese mes
+    startMonth = signal<Date | null>(null);
+
     // Proveedor elegido en el selector; si la empresa ya tiene config, se toma de ahí
     selectedProviderId = signal<number | null>(null);
     // Ambiente cuyas credenciales ya existen y el usuario decidió reemplazar
@@ -57,6 +66,12 @@ export class AccountingProviderConfigComponent implements OnInit, OnDestroy {
         if (id === null) return null;
         return this.providers().find((p) => p.id === id) ?? (this.config()?.provider?.id === id ? this.config()!.provider : null);
     });
+    // Contabilidad QUANTA no usa conexión externa: sin credenciales, prueba ni ambientes
+    isQuanta = computed(() => this.provider()?.code === 'QUANTA');
+    // Con la opción Activa la fecha de inicio ya no se puede cambiar
+    startDateLocked = computed(() => this.config()?.status === 'active');
+    quantaConfigured = computed(() => this.config()?.provider?.code === 'QUANTA');
+    canSaveQuanta = computed(() => this.startMonth() !== null && !this.startDateLocked() && !this.savingQuanta());
     fields = computed<CredentialField[]>(() => this.provider()?.credentialSchema?.fields ?? []);
     hasTestEnv = computed(() => this.provider()?.hasTestEnv ?? true);
     testConnected = computed(() => this.config()?.testConnected ?? false);
@@ -71,6 +86,12 @@ export class AccountingProviderConfigComponent implements OnInit, OnDestroy {
         effect(() => {
             const fields = this.fields();
             untracked(() => this.buildForms(fields));
+        });
+
+        // Sincroniza el datepicker con la fecha guardada en el backend
+        effect(() => {
+            const saved = this.config()?.accountingStartDate;
+            untracked(() => this.startMonth.set(saved ? this.parseDateOnly(saved) : null));
         });
 
         this.actions$.pipe(ofType(AccountingProviderActions.saveCredentialsSuccess), takeUntilDestroyed(this.destroyRef)).subscribe(({ environment }) => {
@@ -91,6 +112,29 @@ export class AccountingProviderConfigComponent implements OnInit, OnDestroy {
 
     onProviderChange(providerId: number | null): void {
         this.selectedProviderId.set(providerId);
+    }
+
+    /** 'yyyy-MM-dd' a Date local, sin pasar por new Date(texto) (evita el desfase de zona horaria). */
+    private parseDateOnly(value: string): Date | null {
+        const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+        return y && m && d ? new Date(y, m - 1, d) : null;
+    }
+
+    /** Primer día del mes elegido, 'yyyy-MM-01'. */
+    private toFirstDay(date: Date): string {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
+    }
+
+    saveQuanta(): void {
+        const month = this.startMonth();
+        if (!month || !this.canSaveQuanta()) return;
+        this.store.dispatch(
+            AccountingProviderActions.saveQuantaStartDate({
+                companyId: this.companyId,
+                accountingStartDate: this.toFirstDay(month),
+                exists: this.quantaConfigured()
+            })
+        );
     }
 
     private buildForms(fields: CredentialField[], only?: AccountingEnvironment): void {
@@ -157,12 +201,14 @@ export class AccountingProviderConfigComponent implements OnInit, OnDestroy {
             case 'test_connected': return 'Pruebas conectadas';
             case 'prod_connected': return 'Producción conectada';
             case 'active': return 'Activo';
+            case 'pending_activation': return 'Pendiente de activación';
             default: return status;
         }
     }
 
-    statusSeverity(status: string): 'info' | 'success' | 'secondary' {
+    statusSeverity(status: string): 'info' | 'success' | 'warn' | 'secondary' {
         switch (status) {
+            case 'pending_activation': return 'warn';
             case 'test_connected': return 'info';
             case 'prod_connected':
             case 'active': return 'success';

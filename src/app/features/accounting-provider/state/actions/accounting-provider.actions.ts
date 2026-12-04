@@ -17,6 +17,10 @@ export const AccountingProviderActions = createActionGroup({
         // inline: error de negocio/validación (422) que se pinta en el formulario; el resto va por toast
         'Save Credentials Failure': props<{ environment: AccountingEnvironment; message: string; inline: boolean }>(),
 
+        'Save Quanta Start Date': props<{ companyId: number; accountingStartDate: string; exists: boolean }>(),
+        'Save Quanta Start Date Success': props<{ companyId: number }>(),
+        'Save Quanta Start Date Failure': props<{ message: string; inline: boolean }>(),
+
         Reset: emptyProps()
     }
 });
