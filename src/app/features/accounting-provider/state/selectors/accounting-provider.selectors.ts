@@ -19,8 +19,12 @@ export const selectSelectedProvider = createSelector(selectAccountingConfig, sel
 
 export const selectAccountingIsActive = createSelector(selectConfigStatus, (status) => status === 'active');
 
-// El proveedor queda fijo mientras la empresa lo tenga activo
-export const selectProviderLocked = selectAccountingIsActive;
+// El proveedor queda fijo mientras la empresa tenga cualquier configuración (el backend nunca asigna 'active' al guardar)
+export const selectProviderLocked = createSelector(selectAccountingConfig, (config) => config !== null);
+
+export const selectAccountingSavingQuanta = createSelector(selectAccountingProviderState, (state) => state.savingQuanta);
+
+export const selectAccountingQuantaError = createSelector(selectAccountingProviderState, (state) => state.quantaError);
 
 export const selectAccountingSaving = createSelector(selectAccountingProviderState, (state) => state.saving);
 

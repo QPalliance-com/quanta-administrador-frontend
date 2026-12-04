@@ -16,13 +16,43 @@
             (ngModelChange)="onProviderChange($event)"
             [disabled]="locked()"
             [loading]="loading() || loadingProviders()"
-            [pTooltip]="locked() ? 'El proveedor no se puede cambiar mientras esté activo' : ''"
+            [pTooltip]="locked() ? 'El proveedor no se puede cambiar mientras la empresa tenga una configuración' : ''"
             appendTo="body"
             styleClass="w-full"
         />
     </div>
 
-    <ng-container *ngIf="provider() && fields().length">
+    <!-- CONTABILIDAD QUANTA: sin credenciales, prueba de conexión ni ambientes -->
+    <section *ngIf="isQuanta()" class="flex flex-col gap-3" aria-labelledby="quanta-start-title">
+        <h3 id="quanta-start-title" class="font-semibold text-base m-0">Fecha de inicio de la contabilidad</h3>
+        <p class="text-sm text-surface-500 m-0">Primer día del mes desde el cual las operaciones generan contabilidad en QUANTA. Lo anterior a esa fecha no se contabiliza.</p>
+        <p class="text-sm text-surface-500 m-0">La contabilidad se activará automáticamente cuando se cumplan los prerrequisitos.</p>
+
+        <div class="flex flex-col gap-1">
+            <label for="quanta-start-month" class="text-sm font-medium">Mes de inicio <span class="text-red-500">*</span></label>
+            <p-datepicker
+                inputId="quanta-start-month"
+                view="month"
+                dateFormat="mm/yy"
+                placeholder="mm/aaaa"
+                [ngModel]="startMonth()"
+                (ngModelChange)="startMonth.set($event)"
+                [disabled]="startDateLocked()"
+                [showIcon]="true"
+                appendTo="body"
+                styleClass="w-full"
+            />
+            <small *ngIf="startDateLocked()" class="text-surface-500">La fecha de inicio no se puede modificar con la contabilidad activa.</small>
+        </div>
+
+        <small *ngIf="quantaError() as err" class="text-red-500 flex items-center gap-1" role="alert"><i class="pi pi-exclamation-circle text-xs"></i>{{ err }}</small>
+
+        <div>
+            <p-button label="Guardar" icon="pi pi-check" type="button" [loading]="savingQuanta()" [disabled]="!canSaveQuanta()" (onClick)="saveQuanta()" />
+        </div>
+    </section>
+
+    <ng-container *ngIf="provider() && !isQuanta() && fields().length">
         <!-- PRUEBAS -->
         <form *ngIf="hasTestEnv()" [formGroup]="forms.test" (ngSubmit)="save('test')" autocomplete="off" class="flex flex-col gap-3" aria-labelledby="accounting-test-title">
             <div class="flex items-center justify-between">

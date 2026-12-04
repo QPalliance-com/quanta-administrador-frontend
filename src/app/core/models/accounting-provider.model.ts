@@ -32,6 +32,22 @@ export interface AccountingProviderConfig {
     testConnectedAt: string | null;
     prodConnected: boolean;
     prodConnectedAt: string | null;
+    /** Solo Contabilidad QUANTA: primer día del mes de inicio (yyyy-MM-dd). */
+    accountingStartDate?: string | null;
+}
+
+/** Cuerpo de POST/PUT companies/{id}/accounting-provider/quanta. */
+export interface SaveQuantaStartDateRequest {
+    accountingStartDate: string;
+}
+
+/** Respuesta de POST/PUT accounting-provider/quanta. */
+export interface QuantaProviderConfigResult {
+    id: number;
+    companyId: number;
+    provider: Pick<AccountingProviderOption, 'id' | 'code' | 'name'>;
+    status: string;
+    accountingStartDate: string | null;
 }
 
 /** Ambientes del facturador; literales del backend (AccountingEnvironmentEnum). */
