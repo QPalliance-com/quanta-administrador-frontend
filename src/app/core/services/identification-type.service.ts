@@ -11,6 +11,6 @@ export class IdentificationTypeService {
 
     getByCountry(countryCode: string) {
         const params = new HttpParams().set('countryCode', countryCode);
-        return this.http.get<ApiResponse<IdentificationType[]>>(`${this.baseUrl}identification-types`, { params });
+        return this.http.get<ApiResponse<IdentificationType[]>>(`${this.baseUrl}quanta/identification-types`, { params });
     }
 }

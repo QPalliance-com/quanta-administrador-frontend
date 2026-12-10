@@ -60,6 +60,51 @@ export class AccountingProviderEffects {
         )
     );
 
+    saveQuantaStartDate$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(AccountingProviderActions.saveQuantaStartDate),
+            switchMap(({ companyId, accountingStartDate, exists }) =>
+                this.service.saveQuantaStartDate(companyId, accountingStartDate, exists).pipe(
+                    map(() => AccountingProviderActions.saveQuantaStartDateSuccess({ companyId })),
+                    catchError((error: HttpErrorResponse) =>
+                        of(
+                            AccountingProviderActions.saveQuantaStartDateFailure({
+                                message: this.extractError(error, 'No se pudo guardar la fecha de inicio de la contabilidad'),
+                                inline: error.status === 422 || error.status === 409
+                            })
+                        )
+                    )
+                )
+            )
+        )
+    );
+
+    reloadAfterQuanta$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(AccountingProviderActions.saveQuantaStartDateSuccess),
+            map(({ companyId }) => AccountingProviderActions.loadConfig({ companyId }))
+        )
+    );
+
+    quantaSuccessToast$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(AccountingProviderActions.saveQuantaStartDateSuccess),
+                tap(() => this.messageService.add({ severity: 'success', summary: 'Contabilidad QUANTA', detail: 'Fecha de inicio guardada' }))
+            ),
+        { dispatch: false }
+    );
+
+    quantaFailureToast$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(AccountingProviderActions.saveQuantaStartDateFailure),
+                filter(({ inline }) => !inline),
+                tap(({ message }) => this.messageService.add({ severity: 'error', summary: 'Contabilidad QUANTA', detail: message }))
+            ),
+        { dispatch: false }
+    );
+
     // Tras guardar se recarga la config: el backend es la fuente de testConnected/prodConnected
     reloadConfig$ = createEffect(() =>
         this.actions$.pipe(
