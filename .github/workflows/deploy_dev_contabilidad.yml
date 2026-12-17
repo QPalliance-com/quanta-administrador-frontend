@@ -1,0 +1,93 @@
+name: Build and Deploy quanta-administrador-frontend to dev_contabilidad
+
+on:
+  push:
+    branches:
+      - feature/contabilidad
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev-contabilidad-quanta-administrador-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set dev_contabilidad environment
+        run: |
+          echo "ENVIRONMENT=dev" >> $GITHUB_ENV
+          echo "S3_BUCKET=quanta-admin-frontend-app-dev-contabilidad-bucket" >> $GITHUB_ENV
+          echo "CLOUDFRONT_ID=E3GOLRV5IUDNF3" >> $GITHUB_ENV
+
+      - name: Point build to dev_contabilidad API
+        run: |
+          sed -i 's#https://dev.quantapro.com.co#https://dev-contabilidad.quantapro.com.co#g' src/environments/environment.dev.ts
+          grep -q 'dev-contabilidad.quantapro.com.co' src/environments/environment.dev.ts
+
+      - name: Build Angular app
+        run: |
+          echo "Building for environment: ${{ env.ENVIRONMENT }}"
+          if [ "${{ env.ENVIRONMENT }}" = "dev" ]; then
+            npx ng build --configuration=dev
+          elif [ "${{ env.ENVIRONMENT }}" = "production" ]; then
+            npx ng build --configuration=production
+          else
+            echo "Unknown environment: ${{ env.ENVIRONMENT }}"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::839088212270:role/GitHubActionsRole
+          aws-region: us-east-1
+
+      - name: Sync files to S3
+        run: |
+          # Sync all files except index.html and JSON
+          aws s3 sync dist/quanta-administrador-frontend/browser/ s3://${{ env.S3_BUCKET }}/ \
+            --delete \
+            --cache-control "public,max-age=31536000,immutable" \
+            --exclude "index.html" \
+            --exclude "*.json"
+
+          # Upload index.html with no-cache
+          aws s3 cp dist/quanta-administrador-frontend/browser/index.html s3://${{ env.S3_BUCKET }}/index.html \
+            --cache-control "public,max-age=0,must-revalidate"
+
+          # Upload JSON files with short cache
+          aws s3 sync dist/quanta-administrador-frontend/browser/ s3://${{ env.S3_BUCKET }}/ \
+            --cache-control "public,max-age=300" \
+            --include "*.json" \
+            --exclude "*"
+
+      - name: Invalidate CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ env.CLOUDFRONT_ID }} \
+            --paths "/*"
+
+      - name: Deployment summary
+        run: |
+          echo "✅ Deployment completed successfully!"
+          echo "Environment: ${{ env.ENVIRONMENT }}"
+          echo "S3 Bucket: ${{ env.S3_BUCKET }}"
+          echo "CloudFront Distribution: ${{ env.CLOUDFRONT_ID }}"
