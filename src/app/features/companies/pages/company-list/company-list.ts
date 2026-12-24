@@ -10,14 +10,17 @@ import { TagModule } from 'primeng/tag';
 import { InputTextModule } from 'primeng/inputtext';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Column, ExportColumn } from '../../../../core/models/table-options.model';
-import { Company } from '@/core/models';
+import { Company, isInactiveCompany } from '@/core/models';
+import { SelectModule } from 'primeng/select';
+import { FormsModule } from '@angular/forms';
+import { COMPANY_STATUS_FILTERS, CompanyStatusFilter, toCompanyRows } from '../../utils/company-status';
 import { TooltipModule } from 'primeng/tooltip';
 import { InputIconModule } from 'primeng/inputicon';
 import { Router } from '@angular/router';
 import { Drawer } from 'primeng/drawer';
 import { Menu } from 'primeng/menu';
 import { ExportToolbarComponent } from '@/shared/components/export-toolbar/export-toolbar';
-import { Subject, takeUntil } from 'rxjs';
+import { BehaviorSubject, Subject, combineLatest, map, takeUntil } from 'rxjs';
 import { Store } from '@ngrx/store';
 import { CompaniesActions } from '../../state/actions/companies.actions';
 import { selectAllCompanies, selectCompaniesLoading, selectSelectedCompany } from '../../state/selectors/companies.selectors';
@@ -39,6 +42,8 @@ import { AccountingProviderDialogComponent } from '@/features/accounting-provide
         ToastModule,
         ToolbarModule,
         TagModule,
+        SelectModule,
+        FormsModule,
         ConfirmDialogModule,
         Drawer,
         Menu,
@@ -59,7 +64,12 @@ export class CompanyListComponent implements OnInit, OnDestroy {
     cols!: Column[];
     exportColumns!: ExportColumn[];
 
-    companies$ = this.store.select(selectAllCompanies);
+    readonly statusFilters = COMPANY_STATUS_FILTERS;
+    readonly isInactive = isInactiveCompany;
+    readonly statusFilter$ = new BehaviorSubject<CompanyStatusFilter>('all');
+    companies$ = combineLatest([this.store.select(selectAllCompanies), this.statusFilter$]).pipe(
+        map(([companies, filter]) => toCompanyRows(companies, filter))
+    );
     companiesLoading$ = this.store.select(selectCompaniesLoading);
     selectedCompany: Company | null = null;
     displayViewDrawer = false;
@@ -77,6 +87,7 @@ export class CompanyListComponent implements OnInit, OnDestroy {
         legalType: 'Tipo de persona jurídica o natural',
         numberIdentification: 'NIT o identificación',
         email: 'Correo electrónico',
+        statusLabel: 'Estado de la compañía',
         sector: 'Sector económico',
         currency: 'Moneda principal',
         address: 'Dirección principal'
@@ -105,7 +116,8 @@ export class CompanyListComponent implements OnInit, OnDestroy {
             { field: 'logoUrl', header: 'Logo', customExportHeader: 'Logo' },
             { field: 'companyName', header: 'Nombre', customExportHeader: 'Nombre legal' },
             { field: 'legalType', header: 'Tipo', customExportHeader: 'Tipo' },
-            { field: 'email', header: 'Correo', customExportHeader: 'Correo electrónico' }
+            { field: 'email', header: 'Correo', customExportHeader: 'Correo electrónico' },
+            { field: 'statusLabel', header: 'Estado', customExportHeader: 'Estado' }
         ];
         this.exportColumns = this.cols.map((col) => ({ title: col.header, dataKey: col.field }));
     }
@@ -133,12 +145,33 @@ export class CompanyListComponent implements OnInit, OnDestroy {
 
     openRowMenu(event: MouseEvent, company: Company): void {
         event.stopPropagation();
-        this.rowMenuItems = [
-            {
-                label: 'Ver detalle',
-                icon: 'pi pi-eye',
-                command: () => this.navigateToView(company.id!)
-            },
+        this.rowMenuItems = isInactiveCompany(company) ? this.inactiveMenuItems(company) : this.activeMenuItems(company);
+        this.rowMenu.toggle(event);
+    }
+
+    onRowClick(company: Company): void {
+        if (isInactiveCompany(company)) {
+            this.navigateToView(company.id);
+        } else {
+            this.editCompany(company);
+        }
+    }
+
+    onStatusFilterChange(filter: CompanyStatusFilter): void {
+        this.statusFilter$.next(filter);
+    }
+
+    private viewMenuItem(company: Company): MenuItem {
+        return {
+            label: 'Ver detalle',
+            icon: 'pi pi-eye',
+            command: () => this.navigateToView(company.id!)
+        };
+    }
+
+    private activeMenuItems(company: Company): MenuItem[] {
+        return [
+            this.viewMenuItem(company),
             {
                 label: 'Editar',
                 icon: 'pi pi-pencil',
@@ -156,13 +189,24 @@ export class CompanyListComponent implements OnInit, OnDestroy {
             },
             { separator: true },
             {
-                label: 'Eliminar',
-                icon: 'pi pi-trash',
+                label: 'Inactivar',
+                icon: 'pi pi-ban',
                 styleClass: 'danger-menu-item',
-                command: () => this.deleteCompany(company)
+                command: () => this.deactivateCompany(company)
             }
         ];
-        this.rowMenu.toggle(event);
+    }
+
+    private inactiveMenuItems(company: Company): MenuItem[] {
+        return [
+            this.viewMenuItem(company),
+            { separator: true },
+            {
+                label: 'Reactivar',
+                icon: 'pi pi-check-circle',
+                command: () => this.activateCompany(company)
+            }
+        ];
     }
 
     openAccountingDialog(company: Company): void {
@@ -180,17 +224,27 @@ export class CompanyListComponent implements OnInit, OnDestroy {
        
     }
 
-    deleteCompany(company: Company): void {
+    deactivateCompany(company: Company): void {
         this.confirmationService.confirm({
-            message: `¿Está seguro que desea eliminar la compañía <b>${company.companyName}</b>?`,
-            header: 'Confirmar eliminación',
+            message: `¿Desea inactivar la compañía <b>${company.companyName}</b>? Sus usuarios no podrán ingresar. Sus datos se conservan.`,
+            header: 'Inactivar compañía',
             icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí, eliminar',
+            acceptLabel: 'Sí, inactivar',
             rejectLabel: 'No, cancelar',
             acceptButtonStyleClass: 'p-button-danger',
-            accept: () => {
-                this.store.dispatch(CompaniesActions.deleteCompany({ id: company.id }));
-            }
+            accept: () => this.store.dispatch(CompaniesActions.deactivateCompany({ id: company.id }))
+        });
+    }
+
+    activateCompany(company: Company): void {
+        this.confirmationService.confirm({
+            message: `¿Desea reactivar la compañía <b>${company.companyName}</b>? Sus usuarios podrán volver a ingresar.`,
+            header: 'Reactivar compañía',
+            icon: 'pi pi-check-circle',
+            acceptLabel: 'Sí, reactivar',
+            rejectLabel: 'No, cancelar',
+            acceptButtonStyleClass: 'p-button-primary',
+            accept: () => this.store.dispatch(CompaniesActions.activateCompany({ id: company.id }))
         });
     }
 

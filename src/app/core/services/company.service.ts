@@ -8,6 +8,7 @@ import { localErrorHandling } from '@/core/interceptors/local-error-handling';
 @Injectable({ providedIn: 'root' })
 export class CompanyService {
     private readonly baseUrl = `${environment.adminApiUrl}companies`;
+    private readonly allStatesQuery = 'recordStates=active,inactive';
 
     constructor(private http: HttpClient) {}
 
@@ -19,11 +20,11 @@ export class CompanyService {
     }
 
     loadCompanies() {
-        return this.http.get<ApiResponse<Company[]>>(this.baseUrl);
+        return this.http.get<ApiResponse<Company[]>>(`${this.baseUrl}?${this.allStatesQuery}`);
     }
 
     loadCompanyById(id: number) {
-        return this.http.get<ApiResponse<Company>>(`${this.baseUrl}/${id}?recordStates=active`);
+        return this.http.get<ApiResponse<Company>>(`${this.baseUrl}/${id}?${this.allStatesQuery}`);
     }
 
     loadCompany() {
@@ -43,8 +44,16 @@ export class CompanyService {
         return this.http.patch<ApiResponse<Company>>(`${this.baseUrl}/${id}`, changes);
     }
 
-    deleteCompany(id: number) {
-        return this.http.delete<ApiResponse<void>>(`${this.baseUrl}/${id}`);
+    deactivateCompany(id: number) {
+        return this.changeState(id, 'deactivate');
+    }
+
+    activateCompany(id: number) {
+        return this.changeState(id, 'activate');
+    }
+
+    private changeState(id: number, operation: 'deactivate' | 'activate') {
+        return this.http.patch<void>(`${this.baseUrl}/${id}/${operation}`, null, { context: localErrorHandling() });
     }
 
     updateCompanyBySubdomain(company: Company) {

@@ -1,3 +1,7 @@
+export type CompanyRecordState = 'active' | 'inactive';
+
+export const isInactiveCompany = (company: Company): boolean => company.recordState === 'inactive';
+
 export interface Company {
     id: number;
     logoUrl: string; // obligatorio, se imprime en reportes
@@ -31,6 +35,7 @@ export interface Company {
     phone?: string;
     onBoardingComplete?: boolean;
     collaboratorsCount?: number; // asignado automáticamente desde Talento Humano
+    recordState?: CompanyRecordState;
 }
 
 /**

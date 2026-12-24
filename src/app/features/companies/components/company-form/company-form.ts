@@ -6,7 +6,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { FileUploadModule, UploadEvent } from 'primeng/fileupload';
 import { CheckboxModule } from 'primeng/checkbox';
-import { Company, generateTenantSlug, CompanyRequest } from '@/core/models';
+import { Company, generateTenantSlug, CompanyRequest, isInactiveCompany } from '@/core/models';
+import { MessageService } from 'primeng/api';
 import { City, Department } from '@/core/models/department-city.model';
 import { IdentificationType } from '@/core/models/identification-type.model';
 import { Timezone } from '@/core/models/timezone.model';
@@ -49,6 +50,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
     private store = inject(Store);
     private route = inject(ActivatedRoute);
     private router = inject(Router);
+    private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
 
     rutFileUrlFile: File | null = null;
@@ -182,6 +184,12 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             this.store.select(selectSelectedCompany)
                 .pipe(filter(Boolean), takeUntil(this.destroy$))
                 .subscribe((company: Company) => {
+                    if (this.isBlockedForEdit(company)) {
+                        this.leaveInactiveCompany();
+
+                        return;
+                    }
+
                     this.companyName.set(company.companyName);
                     this.form.patchValue(company);
                     // El país es inmutable: se usa el de la company, nunca null
@@ -359,6 +367,19 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             const defaultZone = timezones.find((t) => t.isDefault);
             if (defaultZone) control.setValue(defaultZone.ianaId, { emitEvent: false });
         }
+    }
+
+    private isBlockedForEdit(company: Company): boolean {
+        return company.id === this.companyId && isInactiveCompany(company);
+    }
+
+    private leaveInactiveCompany(): void {
+        this.messageService.add({
+            severity: 'warn',
+            summary: 'Compañía inactiva',
+            detail: 'Reactiva la compañía para modificar sus datos'
+        });
+        this.router.navigate(['/companies/list']);
     }
 
     private buildForm(): void {

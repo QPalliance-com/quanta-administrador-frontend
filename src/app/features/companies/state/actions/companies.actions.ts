@@ -22,9 +22,13 @@ export const CompaniesActions = createActionGroup({
         'Update Company Success': props<{ company: Company }>(),
         'Update Company Failure': props<{ error: string }>(),
 
-        'Delete Company': props<{ id: number }>(),
-        'Delete Company Success': props<{ id: number }>(),
-        'Delete Company Failure': props<{ error: string }>(),
+        'Deactivate Company': props<{ id: number }>(),
+        'Deactivate Company Success': props<{ id: number }>(),
+        'Deactivate Company Failure': props<{ error: string }>(),
+
+        'Activate Company': props<{ id: number }>(),
+        'Activate Company Success': props<{ id: number }>(),
+        'Activate Company Failure': props<{ error: string }>(),
 
         // Error de validación de identificación (422 códigos 60/61/62) asociado a un campo del formulario
         'Set Field Error': props<{ field: CompanyFieldErrorField; message: string }>(),

@@ -36,7 +36,17 @@
                         {{ companies.length }} registros
                     </span>
                 </div>
-                <input pInputText type="text" (input)="onGlobalFilter(companiesTable, $event)" placeholder="Buscar..." class="text-sm" />
+                <div class="flex items-center gap-2">
+                    <p-select
+                        [options]="statusFilters"
+                        optionLabel="label"
+                        optionValue="value"
+                        ariaLabel="Filtrar por estado"
+                        [ngModel]="statusFilter$ | async"
+                        (onChange)="onStatusFilterChange($event.value)"
+                    />
+                    <input pInputText type="text" (input)="onGlobalFilter(companiesTable, $event)" placeholder="Buscar..." class="text-sm" />
+                </div>
             </div>
         </ng-template>
 
@@ -53,13 +63,16 @@
         </ng-template>
 
         <ng-template pTemplate="body" let-company>
-            <tr class="cursor-pointer group/row transition-colors hover:bg-primary/10 dark:hover:bg-primary/10 border-l-2 border-l-transparent hover:border-l-primary" (click)="editCompany(company)">
+            <tr class="cursor-pointer group/row transition-colors hover:bg-primary/10 dark:hover:bg-primary/10 border-l-2 border-l-transparent hover:border-l-primary" (click)="onRowClick(company)">
                 <td>
                     <img *ngIf="company.logoUrl" [src]="company.logoUrl" alt="Logo" class="w-8 h-8 object-contain rounded" />
                 </td>
                 <td>{{ company.companyName }}</td>
                 <td>{{ company.legalType === 'juridical' ? 'Jurídica' : 'Natural' }}</td>
                 <td>{{ company.email }}</td>
+                <td>
+                    <p-tag [value]="company.statusLabel" [severity]="isInactive(company) ? 'danger' : 'success'" />
+                </td>
                 <td class="text-center">
                     <button
                         pButton
@@ -81,8 +94,12 @@
             <tr>
                 <td [attr.colspan]="cols.length + 1" class="text-center text-surface-400 py-12">
                     <i class="pi pi-inbox text-4xl mb-3 block"></i>
-                    <span>No hay compañías registradas.</span>
-                    <button pButton label="Crear primera compañía" icon="pi pi-plus" [text]="true" class="mt-2 block mx-auto" (click)="openNew()"></button>
+                    @if (statusFilter$.value === 'all') {
+                        <span>No hay compañías registradas.</span>
+                        <button pButton label="Crear primera compañía" icon="pi pi-plus" [text]="true" class="mt-2 block mx-auto" (click)="openNew()"></button>
+                    } @else {
+                        <span>No hay compañías con este estado.</span>
+                    }
                 </td>
             </tr>
         </ng-template>
@@ -114,6 +131,7 @@
             <div class="flex-1">
                 <span class="text-xl font-bold text-surface-900 dark:text-surface-100">{{ selectedCompany.companyName }}</span>
                 <div class="text-sm text-surface-400">{{ selectedCompany.email }}</div>
+                <p-tag class="mt-1" [value]="isInactive(selectedCompany) ? 'Inactiva' : 'Activa'" [severity]="isInactive(selectedCompany) ? 'danger' : 'success'" />
             </div>
         </div>
 
@@ -189,7 +207,7 @@
         </div>
 
         <div class="flex gap-2 pt-4 border-t border-surface-100 dark:border-surface-800 mt-auto">
-            <button pButton label="Editar" icon="pi pi-pencil" class="flex-1" (click)="editCompany(selectedCompany); displayViewDrawer = false"></button>
+            <button *ngIf="!isInactive(selectedCompany)" pButton label="Editar" icon="pi pi-pencil" class="flex-1" (click)="editCompany(selectedCompany); displayViewDrawer = false"></button>
             <button pButton label="Cerrar" icon="pi pi-times" severity="secondary" [outlined]="true" (click)="displayViewDrawer = false"></button>
         </div>
     </div>

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { catchError, map, mergeMap, of, tap } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -36,6 +37,10 @@ function saveFailureActions(
     return fieldError
         ? of(failure({ error: message }), CompaniesActions.setFieldError(fieldError))
         : of(failure({ error: message }));
+}
+
+function statusChangeError(error: HttpErrorResponse): string {
+    return error.error?.error?.message ?? 'No se pudo cambiar el estado de la compañía';
 }
 
 @Injectable()
@@ -136,29 +141,42 @@ export class CompaniesEffects {
         { dispatch: false }
     );
 
-    deleteCompany$ = createEffect(() =>
+    deactivateCompany$ = createEffect(() =>
         this.actions$.pipe(
-            ofType(CompaniesActions.deleteCompany),
+            ofType(CompaniesActions.deactivateCompany),
             mergeMap(({ id }) =>
-                this.companyService.deleteCompany(id).pipe(
-                    map(() => CompaniesActions.deleteCompanySuccess({ id })),
-                    catchError((error) =>
-                        of(CompaniesActions.deleteCompanyFailure({ error: error.message }))
-                    )
+                this.companyService.deactivateCompany(id).pipe(
+                    map(() => CompaniesActions.deactivateCompanySuccess({ id })),
+                    catchError((error) => of(CompaniesActions.deactivateCompanyFailure({ error: statusChangeError(error) })))
                 )
             )
         )
     );
 
-    deleteCompanySuccess$ = createEffect(
+    activateCompany$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(CompaniesActions.activateCompany),
+            mergeMap(({ id }) =>
+                this.companyService.activateCompany(id).pipe(
+                    map(() => CompaniesActions.activateCompanySuccess({ id })),
+                    catchError((error) => of(CompaniesActions.activateCompanyFailure({ error: statusChangeError(error) })))
+                )
+            )
+        )
+    );
+
+    statusChangeSuccess$ = createEffect(
         () =>
             this.actions$.pipe(
-                ofType(CompaniesActions.deleteCompanySuccess),
-                tap(() => {
+                ofType(CompaniesActions.deactivateCompanySuccess, CompaniesActions.activateCompanySuccess),
+                tap(({ type }) => {
                     this.messageService.add({
                         severity: 'success',
                         summary: 'Éxito',
-                        detail: 'Compañía eliminada correctamente'
+                        detail:
+                            type === CompaniesActions.deactivateCompanySuccess.type
+                                ? 'Compañía inactivada correctamente'
+                                : 'Compañía reactivada correctamente'
                     });
                 })
             ),
@@ -173,7 +191,8 @@ export class CompaniesEffects {
                     CompaniesActions.loadCompanyFailure,
                     CompaniesActions.createCompanyFailure,
                     CompaniesActions.updateCompanyFailure,
-                    CompaniesActions.deleteCompanyFailure
+                    CompaniesActions.deactivateCompanyFailure,
+                    CompaniesActions.activateCompanyFailure
                 ),
                 tap(({ error }) => {
                     this.messageService.add({

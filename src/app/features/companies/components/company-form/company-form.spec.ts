@@ -141,4 +141,14 @@ describe('CompanyFormComponent: ubicación por código', () => {
 
         expect(component.form.get('cityCode')!.value).toBeNull();
     });
+
+    it('en edición de una compañía inactiva avisa y vuelve al listado', () => {
+        create('32');
+        const add = jest.spyOn(TestBed.inject(MessageService), 'add');
+        selectSelectedCompany.setResult({ ...company, recordState: 'inactive' });
+        TestBed.inject(MockStore).refreshState();
+
+        expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn' }));
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/companies/list']);
+    });
 });
