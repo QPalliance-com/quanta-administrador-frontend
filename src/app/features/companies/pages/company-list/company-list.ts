@@ -22,6 +22,7 @@ import { Store } from '@ngrx/store';
 import { CompaniesActions } from '../../state/actions/companies.actions';
 import { selectAllCompanies, selectCompaniesLoading, selectSelectedCompany } from '../../state/selectors/companies.selectors';
 import { LocationNamePipe } from '@/core/pipes/location-name.pipe';
+import { initLocationData } from '@/core/state/actions/department-city.actions';
 import { AccountingProviderDialogComponent } from '@/features/accounting-provider/components/accounting-provider-dialog/accounting-provider-dialog';
 
 @Component({
@@ -83,6 +84,7 @@ export class CompanyListComponent implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         this.store.dispatch(CompaniesActions.loadCompanies());
+        this.store.dispatch(initLocationData());
         this.initializeColumns();
 
         this.store.select(selectSelectedCompany)

@@ -7,7 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { FileUploadModule, UploadEvent } from 'primeng/fileupload';
 import { CheckboxModule } from 'primeng/checkbox';
 import { Company, generateTenantSlug, CompanyRequest } from '@/core/models';
-import { Department } from '@/core/models/department-city.model';
+import { City, Department } from '@/core/models/department-city.model';
 import { IdentificationType } from '@/core/models/identification-type.model';
 import { Timezone } from '@/core/models/timezone.model';
 import { buildNumberValidator } from '@/core/validators/identification-number.validator';
@@ -16,7 +16,7 @@ import { SelectModule } from 'primeng/select';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { Store } from '@ngrx/store';
 import { DepartmentCityActions, initLocationData } from '@/core/state/actions/department-city.actions';
-import { selectAllDepartments, selectCitiesByDepartment } from '@/core/state/selectors/department-city.selectors';
+import { selectAllDepartments, selectCitiesByDepartmentCode } from '@/core/state/selectors/department-city.selectors';
 import { IdentificationTypeActions } from '@/core/state/actions/identification-type.actions';
 import { selectAllIdentificationTypes } from '@/core/state/selectors/identification-type.selectors';
 import { TimezoneActions } from '@/core/state/actions/timezone.actions';
@@ -64,7 +64,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
     loading$ = this.store.select(selectCompaniesLoading);
     countries = toSignal(this.store.select(selectAllCountries), { initialValue: [] });
     departments$!: Observable<Department[]>;
-    cities$!: Observable<{ id: number; name: string; departmentId: number }[]>;
+    cities$!: Observable<City[]>;
 
     identificationTypeOptions$!: Observable<{ label: string; value: string }[]>;
     // Tipo de identificación seleccionado (del catálogo del país); null si no hay o es legado/no cargado
@@ -264,8 +264,8 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
                 .subscribe((countryCode) => {
                     // Tipos y formatos dependen del país: se limpia la identificación completa
                     this.form.patchValue({
-                        departmentId: null,
-                        cityId: null,
+                        departmentCode: null,
+                        cityCode: null,
                         identificationType: null,
                         numberIdentification: '',
                         verificationDigit: '',
@@ -302,19 +302,21 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         // Se suscribe después del reset por país para que la preselección no se pise
         this.timezones$.pipe(takeUntil(this.destroy$)).subscribe((timezones) => this.applyTimezones(timezones));
 
-        this.cities$ = this.form.get('departmentId')!.valueChanges.pipe(
-            startWith(this.form.get('departmentId')!.value),
-            distinctUntilChanged(),
-            switchMap((departmentId) =>
-                departmentId ? this.store.select(selectCitiesByDepartment(departmentId)) : of([])
+        const departmentCode$ = this.form.get('departmentCode')!.valueChanges.pipe(
+            startWith(this.form.get('departmentCode')!.value as string | null),
+            distinctUntilChanged()
+        );
+        this.cities$ = combineLatest([countryCode$, departmentCode$]).pipe(
+            switchMap(([countryCode, departmentCode]) =>
+                departmentCode ? this.store.select(selectCitiesByDepartmentCode(countryCode, departmentCode)) : of([])
             )
         );
 
         this.form
-            .get('departmentId')
+            .get('departmentCode')
             ?.valueChanges.pipe(takeUntil(this.destroy$), distinctUntilChanged())
             .subscribe(() => {
-                this.form.patchValue({ cityId: null }, { emitEvent: false });
+                this.form.patchValue({ cityCode: null }, { emitEvent: false });
             });
     }
 
@@ -381,8 +383,8 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             identifyProvider: ['', Validators.required],
             orgChartFile: [''],
             address: ['', Validators.required],
-            departmentId: [null, Validators.required],
-            cityId: [null, Validators.required],
+            departmentCode: [null, Validators.required],
+            cityCode: [null, Validators.required],
             onBoardingComplete: [false],
             postalCode: [''],
             fullNameBilling: [''],
@@ -430,8 +432,8 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             taxRegistrationDocUrl: formData.taxRegistrationDocUrl,
             website: formData.website,
             address: formData.address,
-            departmentId: formData.departmentId,
-            cityId: formData.cityId,
+            departmentCode: formData.departmentCode,
+            cityCode: formData.cityCode,
             // El control puede estar deshabilitado (una sola zona): form.value no lo incluye, se lee directo
             timeZone: this.form.get('timeZone')!.value || undefined,
             names: formData.names,
