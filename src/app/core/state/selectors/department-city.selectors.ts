@@ -35,13 +35,21 @@ export const selectDepartmentCityError = createSelector(
     (state) => state.error
 );
 
-export const selectCitiesByDepartment = (departmentId: number | string) =>
-    createSelector(selectAllCities, (cities) =>
-        cities.filter((c) => c.departmentId == departmentId)
+export const selectDepartmentByCode = (countryCode: string | null | undefined, departmentCode: string) =>
+    createSelector(selectAllDepartments, (departments) =>
+        departments.find((d) => d.countryCode === countryCode && d.code === departmentCode)
     );
 
-export const selectDepartmentNameById = (id: number | string) =>
-    createSelector(selectDepartmentEntities, (entities) => entities[id]?.name ?? '');
+export const selectCitiesByDepartmentCode = (countryCode: string | null | undefined, departmentCode: string) =>
+    createSelector(selectDepartmentByCode(countryCode, departmentCode), selectAllCities, (department, cities) =>
+        cities.filter((c) => c.departmentId === department?.id)
+    );
 
-export const selectCityNameById = (id: number | string) =>
-    createSelector(selectCityEntities, (entities) => entities[id]?.name ?? '');
+export const selectDepartmentNameByCode = (countryCode: string | null | undefined, departmentCode: string) =>
+    createSelector(selectDepartmentByCode(countryCode, departmentCode), (department) => department?.name ?? '');
+
+export const selectCityNameByCode = (countryCode: string | null | undefined, departmentCode: string, cityCode: string) =>
+    createSelector(
+        selectCitiesByDepartmentCode(countryCode, departmentCode),
+        (cities) => cities.find((c) => c.code === cityCode)?.name ?? ''
+    );

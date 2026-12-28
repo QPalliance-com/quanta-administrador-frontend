@@ -1,3 +1,7 @@
+export type CompanyRecordState = 'active' | 'inactive';
+
+export const isInactiveCompany = (company: Company): boolean => company.recordState === 'inactive';
+
 export interface Company {
     id: number;
     logoUrl: string; // obligatorio, se imprime en reportes
@@ -22,8 +26,8 @@ export interface Company {
     currency?: string; // moneda principal de transacción
     orgChartFile?: string; // archivo pdf organigrama
     address: string;
-    departmentId: number;
-    cityId: number;
+    departmentCode: string | null;
+    cityCode: string | null;
     countryCode?: string; // país de la compañía, inmutable tras la creación
     timeZone?: string; // iana_id del catálogo de zonas horarias del país (admin_company.time_zone)
     names?: string;
@@ -31,6 +35,7 @@ export interface Company {
     phone?: string;
     onBoardingComplete?: boolean;
     collaboratorsCount?: number; // asignado automáticamente desde Talento Humano
+    recordState?: CompanyRecordState;
 }
 
 /**
@@ -51,8 +56,8 @@ export interface CompanyRequest {
     taxRegistrationDocUrl: string;
     website: string;
     address: string;
-    departmentId: number;
-    cityId: number;
+    departmentCode: string | null;
+    cityCode: string | null;
     countryCode?: string; // obligatorio en POST, se omite en PUT (inmutable)
     timeZone?: string; // opcional: si se omite, el backend asigna el default del país
     names?: string;

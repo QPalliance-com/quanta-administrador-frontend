@@ -1,6 +1,6 @@
 import { createReducer, on } from '@ngrx/store';
 import { createEntityAdapter, EntityAdapter, EntityState } from '@ngrx/entity';
-import { Company } from '@/core/models/company.model';
+import { Company, CompanyRecordState } from '@/core/models/company.model';
 import { CompaniesActions, CompanyFieldErrorField } from '../actions/companies.actions';
 
 export interface CompaniesState {
@@ -20,6 +20,17 @@ export const initialState: CompaniesState = {
     error: null,
     fieldError: null
 };
+
+function withRecordState(state: CompaniesState, id: number, recordState: CompanyRecordState): CompaniesState {
+    const selected = state.selectedCompany;
+
+    return {
+        ...state,
+        companies: companiesAdapter.updateOne({ id, changes: { recordState } }, state.companies),
+        selectedCompany: selected?.id === id ? { ...selected, recordState } : selected,
+        loading: false
+    };
+}
 
 export const companiesReducer = createReducer(
     initialState,
@@ -57,14 +68,10 @@ export const companiesReducer = createReducer(
     })),
     on(CompaniesActions.updateCompanyFailure, (state, { error }) => ({ ...state, error, loading: false })),
 
-    on(CompaniesActions.deleteCompany, (state) => ({ ...state, loading: true, error: null })),
-    on(CompaniesActions.deleteCompanySuccess, (state, { id }) => ({
-        ...state,
-        companies: companiesAdapter.removeOne(id, state.companies),
-        selectedCompany: state.selectedCompany?.id === id ? null : state.selectedCompany,
-        loading: false
-    })),
-    on(CompaniesActions.deleteCompanyFailure, (state, { error }) => ({ ...state, error, loading: false })),
+    on(CompaniesActions.deactivateCompany, CompaniesActions.activateCompany, (state) => ({ ...state, loading: true, error: null })),
+    on(CompaniesActions.deactivateCompanySuccess, (state, { id }) => withRecordState(state, id, 'inactive')),
+    on(CompaniesActions.activateCompanySuccess, (state, { id }) => withRecordState(state, id, 'active')),
+    on(CompaniesActions.deactivateCompanyFailure, CompaniesActions.activateCompanyFailure, (state, { error }) => ({ ...state, error, loading: false })),
 
     on(CompaniesActions.clearSelectedCompany, (state) => ({ ...state, selectedCompany: null })),
     on(CompaniesActions.setFieldError, (state, { field, message }) => ({ ...state, fieldError: { field, message } })),

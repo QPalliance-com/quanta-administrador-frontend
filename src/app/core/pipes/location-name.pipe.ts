@@ -1,15 +1,26 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Observable, of } from 'rxjs';
-import { selectDepartmentNameById, selectCityNameById } from '@/core/state/selectors/department-city.selectors';
+import { selectDepartmentNameByCode, selectCityNameByCode } from '@/core/state/selectors/department-city.selectors';
+import { Company } from '@/core/models/company.model';
 
 @Pipe({ name: 'locationName', standalone: true })
 export class LocationNamePipe implements PipeTransform {
     private store = inject(Store);
 
-    transform(id: number | string | null | undefined, type: 'department' | 'city'): Observable<string> {
-        if (id == null || id === '') return of('—');
-        const selector = type === 'department' ? selectDepartmentNameById(id) : selectCityNameById(id);
-        return this.store.select(selector);
+    transform(company: Pick<Company, 'countryCode' | 'departmentCode' | 'cityCode'>, type: 'department' | 'city'): Observable<string> {
+        return type === 'department' ? this.departmentName(company) : this.cityName(company);
+    }
+
+    private departmentName({ countryCode, departmentCode }: Pick<Company, 'countryCode' | 'departmentCode'>): Observable<string> {
+        if (!departmentCode) return of('—');
+
+        return this.store.select(selectDepartmentNameByCode(countryCode, departmentCode));
+    }
+
+    private cityName({ countryCode, departmentCode, cityCode }: Pick<Company, 'countryCode' | 'departmentCode' | 'cityCode'>): Observable<string> {
+        if (!departmentCode || !cityCode) return of('—');
+
+        return this.store.select(selectCityNameByCode(countryCode, departmentCode, cityCode));
     }
 }

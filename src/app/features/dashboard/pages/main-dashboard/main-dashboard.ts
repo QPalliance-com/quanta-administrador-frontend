@@ -7,7 +7,7 @@ import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import Chart from 'chart.js/auto';
 
-import { selectAllCompanies, selectCompaniesLoading } from '@/features/companies/state/selectors/companies.selectors';
+import { selectActiveCompanies, selectCompaniesLoading } from '@/features/companies/state/selectors/companies.selectors';
 import { selectAllUsers, selectUsersLoading } from '@/features/users/state/selectors/users.selectors';
 import { CompaniesActions } from '@/features/companies/state/actions/companies.actions';
 import { UsersActions } from '@/features/users/state/actions/users.actions';
@@ -24,7 +24,7 @@ export class MainDashboardComponent implements OnInit, AfterViewInit, OnDestroy 
   private store = inject(Store);
 
   // ── Companies ──────────────────────────────────────────────────────────────
-  companies        = this.store.selectSignal(selectAllCompanies);
+  companies        = this.store.selectSignal(selectActiveCompanies);
   loadingCompanies = this.store.selectSignal(selectCompaniesLoading);
   companiesCount   = computed(() => this.companies().length);
 

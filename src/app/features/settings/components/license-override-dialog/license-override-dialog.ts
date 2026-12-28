@@ -20,7 +20,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonModule } from 'primeng/button';
 import { LicenseConfig, LicenseConfigOverride } from '@/core/models';
 import { CompaniesActions } from '@/features/companies/state/actions/companies.actions';
-import { selectAllCompanies } from '@/features/companies/state/selectors/companies.selectors';
+import { selectActiveCompanies, selectAllCompanies } from '@/features/companies/state/selectors/companies.selectors';
 import { LicenseConfigActions } from '../../state/actions/license-config.actions';
 import { selectLicenseConfigSaving } from '../../state/selectors/license-config.selectors';
 import { ALERT_ORDER_MESSAGE, alertDaysValidator } from '../../utils/license-config.validators';
@@ -46,7 +46,7 @@ export class LicenseOverrideDialogComponent implements OnChanges, OnDestroy {
     @Output() closed = new EventEmitter<void>();
 
     readonly alertOrderMessage = ALERT_ORDER_MESSAGE;
-    companies$ = this.store.select(selectAllCompanies);
+    companies$ = this.store.select(selectActiveCompanies);
     saving$ = this.store.select(selectLicenseConfigSaving);
 
     form: FormGroup = this.fb.group(
@@ -89,6 +89,7 @@ export class LicenseOverrideDialogComponent implements OnChanges, OnDestroy {
             // La empresa no se puede cambiar al editar: B17 identifica la configuración por companyId
             if (this.isEdit) this.form.get('companyId')?.disable();
             else this.form.get('companyId')?.enable();
+            this.companies$ = this.store.select(this.isEdit ? selectAllCompanies : selectActiveCompanies);
 
             this.store.select(selectAllCompanies).pipe(take(1)).subscribe((companies) => {
                 if (!companies.length) this.store.dispatch(CompaniesActions.loadCompanies());

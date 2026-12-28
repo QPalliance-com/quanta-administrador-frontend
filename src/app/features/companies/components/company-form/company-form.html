@@ -359,43 +359,43 @@
             </legend>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                 <div class="flex flex-col gap-1">
-                    <label for="departmentId" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+                    <label for="departmentCode" class="text-sm font-medium text-surface-700 dark:text-surface-200">
                         Departamento <span class="text-red-500">*</span>
                     </label>
                     <p-select
                         fluid
-                        inputId="departmentId"
-                        formControlName="departmentId"
+                        inputId="departmentCode"
+                        formControlName="departmentCode"
                         [options]="(departments$ | async) ?? []"
                         optionLabel="name"
-                        optionValue="id"
+                        optionValue="code"
                         showFilter
                         placeholder="Seleccionar departamento"
-                        [class.ng-invalid]="isInvalid('departmentId')"
-                        [class.ng-dirty]="isInvalid('departmentId')"
+                        [class.ng-invalid]="isInvalid('departmentCode')"
+                        [class.ng-dirty]="isInvalid('departmentCode')"
                     />
-                    <small *ngIf="isInvalid('departmentId')" class="text-red-500 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('departmentId') }}
+                    <small *ngIf="isInvalid('departmentCode')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('departmentCode') }}
                     </small>
                 </div>
                 <div class="flex flex-col gap-1">
-                    <label for="cityId" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+                    <label for="cityCode" class="text-sm font-medium text-surface-700 dark:text-surface-200">
                         Ciudad <span class="text-red-500">*</span>
                     </label>
                     <p-select
                         fluid
-                        inputId="cityId"
-                        formControlName="cityId"
+                        inputId="cityCode"
+                        formControlName="cityCode"
                         [options]="(cities$ | async) ?? []"
                         optionLabel="name"
-                        optionValue="id"
+                        optionValue="code"
                         showFilter
                         placeholder="Seleccionar ciudad"
-                        [class.ng-invalid]="isInvalid('cityId')"
-                        [class.ng-dirty]="isInvalid('cityId')"
+                        [class.ng-invalid]="isInvalid('cityCode')"
+                        [class.ng-dirty]="isInvalid('cityCode')"
                     />
-                    <small *ngIf="isInvalid('cityId')" class="text-red-500 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('cityId') }}
+                    <small *ngIf="isInvalid('cityCode')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('cityCode') }}
                     </small>
                 </div>
                 <div class="flex flex-col gap-1 md:col-span-2">
