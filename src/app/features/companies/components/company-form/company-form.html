@@ -108,7 +108,12 @@
                         id="lastNames"
                         formControlName="lastNames"
                         placeholder="Apellidos"
+                        [class.ng-invalid]="isInvalid('lastNames')"
+                        [class.ng-dirty]="isInvalid('lastNames')"
                     />
+                    <small *ngIf="isInvalid('lastNames')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('lastNames') }}
+                    </small>
                 </div>
                 <div class="flex flex-col gap-1">
                     <label for="email" class="text-sm font-medium text-surface-700 dark:text-surface-200">
@@ -139,7 +144,12 @@
                         formControlName="phone"
                         type="tel"
                         placeholder="300 000 0000"
+                        [class.ng-invalid]="isInvalid('phone')"
+                        [class.ng-dirty]="isInvalid('phone')"
                     />
+                    <small *ngIf="isInvalid('phone')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('phone') }}
+                    </small>
                 </div>
             </div>
         </fieldset>
@@ -417,7 +427,18 @@
                 </div>
                 <div class="flex flex-col gap-1">
                     <label for="website" class="text-sm font-medium text-surface-700 dark:text-surface-200">Sitio web</label>
-                    <input pInputText fluid id="website" formControlName="website" placeholder="https://ejemplo.com" />
+                    <input
+                        pInputText
+                        fluid
+                        id="website"
+                        formControlName="website"
+                        placeholder="https://ejemplo.com"
+                        [class.ng-invalid]="isInvalid('website')"
+                        [class.ng-dirty]="isInvalid('website')"
+                    />
+                    <small *ngIf="isInvalid('website')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('website') }}
+                    </small>
                 </div>
                 
             </div>
@@ -439,7 +460,12 @@
                         id="fullNameBilling"
                         formControlName="fullNameBilling"
                         placeholder="Nombre que aparece en reportes"
+                        [class.ng-invalid]="isInvalid('fullNameBilling')"
+                        [class.ng-dirty]="isInvalid('fullNameBilling')"
                     />
+                    <small *ngIf="isInvalid('fullNameBilling')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('fullNameBilling') }}
+                    </small>
                 </div>
                 <div class="flex flex-col gap-1">
                     <label for="emailBilling" class="text-sm font-medium text-surface-700 dark:text-surface-200">
@@ -470,7 +496,12 @@
                         formControlName="contactPhoneBilling"
                         type="tel"
                         placeholder="300 000 0000"
+                        [class.ng-invalid]="isInvalid('contactPhoneBilling')"
+                        [class.ng-dirty]="isInvalid('contactPhoneBilling')"
                     />
+                    <small *ngIf="isInvalid('contactPhoneBilling')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('contactPhoneBilling') }}
+                    </small>
                 </div>
                 <div class="flex flex-col gap-1">
                     <label for="postalCode" class="text-sm font-medium text-surface-700 dark:text-surface-200">
@@ -482,7 +513,12 @@
                         id="postalCode"
                         formControlName="postalCode"
                         placeholder="Ej. 110111"
+                        [class.ng-invalid]="isInvalid('postalCode')"
+                        [class.ng-dirty]="isInvalid('postalCode')"
                     />
+                    <small *ngIf="isInvalid('postalCode')" class="text-red-500 flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('postalCode') }}
+                    </small>
                 </div>
             </div>
         </fieldset>

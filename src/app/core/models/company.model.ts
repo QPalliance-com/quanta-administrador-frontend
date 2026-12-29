@@ -71,16 +71,18 @@ export interface CompanyRequest {
     collaboratorsCount?: number; // asignado automáticamente desde Talento Humano
 }
 
-/**
- * Generar tenantSlug a partir del nombre de la compañía
- * Convierte espacios a guiones y todo a minúsculas
- * @param companyName - Nombre de la compañía
- * @returns tenantSlug formateado
- */
+const TENANT_SLUG_MAX_LENGTH = 30;
+
 export function generateTenantSlug(companyName: string): string {
     return companyName
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
         .toLowerCase()
         .trim()
         .replace(/\s+/g, '-')
-        .replace(/[^a-z0-9-]/g, ''); // elimina caracteres especiales
+        .replace(/[^a-z0-9-]/g, '')
+        .replace(/-+/g, '-')
+        .replace(/^-/, '')
+        .slice(0, TENANT_SLUG_MAX_LENGTH)
+        .replace(/-$/, '');
 }

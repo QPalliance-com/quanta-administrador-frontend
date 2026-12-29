@@ -12,6 +12,22 @@ import { City, Department } from '@/core/models/department-city.model';
 import { IdentificationType } from '@/core/models/identification-type.model';
 import { Timezone } from '@/core/models/timezone.model';
 import { buildNumberValidator } from '@/core/validators/identification-number.validator';
+import {
+    addressValidator,
+    colombianPostalCodeValidator,
+    companyNameValidator,
+    identificationNumberLengthValidator,
+    identificationTypeValidator,
+    maxTextValidator,
+    optionalEmailValidator,
+    personNameValidator,
+    phoneValidator,
+    requiredEmailValidator,
+    requiredTextValidator,
+    tenantSlugValidator,
+    verificationDigitValidator,
+    websiteValidator
+} from '@/core/validators/company-field.validators';
 import { ToastModule } from 'primeng/toast';
 import { SelectModule } from 'primeng/select';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -29,6 +45,8 @@ import { CompaniesActions } from '../../state/actions/companies.actions';
 import { CountriesActions } from '../../state/actions/countries.actions';
 import { selectSelectedCompany, selectCompaniesLoading, selectCompaniesFieldError } from '../../state/selectors/companies.selectors';
 import { selectAllCountries } from '../../state/selectors/countries.selectors';
+
+const COUNTRY_DEPENDENT_FIELDS = ['phone', 'contactPhoneBilling', 'postalCode'];
 
 // Texto de formato por código de tipo de identificación (refleja las reglas del backend, ms-admin V64)
 const IDENTIFICATION_FORMAT_HINTS: Record<string, string> = {
@@ -147,23 +165,17 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
 
     isInvalid(fieldName: string): boolean {
         const field = this.form.get(fieldName);
-        return !!(field && field.invalid && (field.dirty || field.touched));
+        return !!(field?.errors && (field.dirty || field.touched));
     }
 
     getError(fieldName: string): string {
         const control = this.form.get(fieldName);
         if (!control || !control.errors) return '';
 
-        // Error del backend (422 60/61/62) asociado al campo; se limpia al volver a validar el control
         if (control.errors['server']) return control.errors['server'];
+        if (control.errors['rule']) return control.errors['rule'];
         if (control.errors['required']) return 'Este campo es requerido';
         if (control.errors['pattern']) return 'El formato no es válido para el tipo de identificación seleccionado';
-        if (control.errors['email']) return 'Ingresa un correo válido';
-        if (control.errors['min']) return `El valor mínimo es ${control.errors['min'].min}`;
-        if (control.errors['minlength'])
-            return `Mínimo ${control.errors['minlength'].requiredLength} caracteres`;
-        if (control.errors['maxlength'])
-            return `Máximo ${control.errors['maxlength'].requiredLength} caracteres`;
 
         return 'Este campo es inválido';
     }
@@ -179,6 +191,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             this.companyId = +id;
             // El país es inmutable: sin preselección y deshabilitado (no viaja en form.value)
             this.form.get('countryCode')!.reset({ value: null, disabled: true });
+            this.form.get('tenantSlug')!.disable();
             this.store.dispatch(CompaniesActions.loadCompany({ id: this.companyId }));
 
             this.store.select(selectSelectedCompany)
@@ -192,6 +205,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
 
                     this.companyName.set(company.companyName);
                     this.form.patchValue(company);
+                    this.form.markAllAsTouched();
                     // El país es inmutable: se usa el de la company, nunca null
                     if (company.countryCode) {
                         this.store.dispatch(DepartmentCityActions.loadDepartments({ countryCode: company.countryCode }));
@@ -249,7 +263,8 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
                 }
             });
 
-        // 422 del backend (60/61/62) -> error en el campo correspondiente
+        this.revalidateOnCountryChange();
+
         this.store
             .select(selectCompaniesFieldError)
             .pipe(filter(Boolean), takeUntil(this.destroy$))
@@ -337,12 +352,12 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         this.selectedType.set(type);
 
         const number = this.form.get('numberIdentification')!;
-        number.setValidators([Validators.required, buildNumberValidator(type)]);
+        number.setValidators([identificationNumberLengthValidator, buildNumberValidator(type)]);
         number.updateValueAndValidity({ emitEvent: false });
 
         const digit = this.form.get('verificationDigit')!;
         if (type?.hasVerificationDigit) {
-            digit.setValidators(Validators.required);
+            digit.setValidators([requiredTextValidator, verificationDigitValidator]);
         } else {
             digit.clearValidators();
             if (type) digit.setValue('', { emitEvent: false });
@@ -382,48 +397,61 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         this.router.navigate(['/companies/list']);
     }
 
+    private revalidateOnCountryChange(): void {
+        this.form
+            .get('countryCode')!
+            .valueChanges.pipe(takeUntil(this.destroy$))
+            .subscribe(() =>
+                COUNTRY_DEPENDENT_FIELDS.forEach((field) => this.form.get(field)!.updateValueAndValidity({ emitEvent: false }))
+            );
+    }
+
+    private suggestTenantSlugFromName(): void {
+        this.form
+            .get('companyName')!
+            .valueChanges.pipe(takeUntil(this.destroy$), distinctUntilChanged())
+            .subscribe((companyName) => this.suggestTenantSlug(companyName));
+    }
+
+    private suggestTenantSlug(companyName: string | null): void {
+        const slug = this.form.get('tenantSlug')!;
+        if (this.isEditMode || slug.dirty) return;
+
+        slug.setValue(generateTenantSlug(companyName ?? ''), { emitEvent: false });
+    }
+
     private buildForm(): void {
         this.form = this.fb.group({
             id: [null],
             countryCode: ['CO', Validators.required],
             logoUrl: [''],
-            companyName: ['', Validators.required],
-            identificationType: [null, Validators.required],
-            numberIdentification: ['', Validators.required],
+            companyName: ['', companyNameValidator],
+            identificationType: [null, identificationTypeValidator],
+            numberIdentification: ['', identificationNumberLengthValidator],
             verificationDigit: [''],
             timeZone: [null],
-            email: ['', [Validators.required, Validators.email]],
-            names: [''],
-            lastNames: [''],
-            phone: [''],
+            email: ['', requiredEmailValidator],
+            names: ['', personNameValidator],
+            lastNames: ['', personNameValidator],
+            phone: ['', phoneValidator],
             taxRegistrationDocUrl: [''],
             certificateFile: [''],
-            tenantSlug: ['', Validators.required],
-            website: [''],
+            tenantSlug: ['', tenantSlugValidator],
+            website: ['', websiteValidator],
             providerCustomerPmId: ['PENDI'],
-            identifyProvider: ['', Validators.required],
+            identifyProvider: ['', [requiredTextValidator, maxTextValidator(50)]],
             orgChartFile: [''],
-            address: ['', Validators.required],
+            address: ['', addressValidator],
             departmentCode: [null, Validators.required],
             cityCode: [null, Validators.required],
             onBoardingComplete: [false],
-            postalCode: [''],
-            fullNameBilling: [''],
-            emailBilling: ['', Validators.email],
-            contactPhoneBilling: ['']
+            postalCode: ['', [maxTextValidator(10), colombianPostalCodeValidator]],
+            fullNameBilling: ['', maxTextValidator(200)],
+            emailBilling: ['', optionalEmailValidator],
+            contactPhoneBilling: ['', phoneValidator]
         });
 
-        this.form
-            .get('companyName')
-            ?.valueChanges.pipe(takeUntil(this.destroy$), distinctUntilChanged())
-            .subscribe((companyName) => {
-                if (companyName) {
-                    this.form.patchValue(
-                        { tenantSlug: generateTenantSlug(companyName) },
-                        { emitEvent: false }
-                    );
-                }
-            });
+        this.suggestTenantSlugFromName();
     }
 
     onUpload(_event: UploadEvent): void {}
@@ -439,8 +467,20 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             return;
         }
 
-        const formData = this.form.value;
-        const companyRequest: CompanyRequest = {
+        const formData = this.form.getRawValue();
+        const companyRequest = this.toCompanyRequest(formData);
+
+        if (this.isEditMode && this.companyId) {
+            companyRequest.id = this.companyId;
+            this.store.dispatch(CompaniesActions.updateCompany({ company: companyRequest }));
+        } else {
+            companyRequest.countryCode = formData.countryCode;
+            this.store.dispatch(CompaniesActions.createCompany({ company: companyRequest }));
+        }
+    }
+
+    private toCompanyRequest(formData: any): CompanyRequest {
+        return {
             logoUrl: formData.logoUrl,
             companyName: formData.companyName,
             identificationType: formData.identificationType,
@@ -455,25 +495,20 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             address: formData.address,
             departmentCode: formData.departmentCode,
             cityCode: formData.cityCode,
-            // El control puede estar deshabilitado (una sola zona): form.value no lo incluye, se lee directo
-            timeZone: this.form.get('timeZone')!.value || undefined,
+            timeZone: formData.timeZone || undefined,
             names: formData.names,
             lastNames: formData.lastNames,
             phone: formData.phone,
             onBoardingComplete: formData.onBoardingComplete ?? false,
-            postalCode: formData.postalCode || undefined,
-            fullNameBilling: formData.fullNameBilling || undefined,
-            emailBilling: formData.emailBilling || undefined,
-            contactPhoneBilling: formData.contactPhoneBilling || undefined
+            postalCode: this.clearableValue(formData.postalCode),
+            fullNameBilling: this.clearableValue(formData.fullNameBilling),
+            emailBilling: this.clearableValue(formData.emailBilling),
+            contactPhoneBilling: this.clearableValue(formData.contactPhoneBilling)
         };
+    }
 
-        if (this.isEditMode && this.companyId) {
-            companyRequest.id = this.companyId;
-            this.store.dispatch(CompaniesActions.updateCompany({ company: companyRequest }));
-        } else {
-            companyRequest.countryCode = formData.countryCode;
-            this.store.dispatch(CompaniesActions.createCompany({ company: companyRequest }));
-        }
+    private clearableValue(value: string | null): string | undefined {
+        return this.isEditMode ? (value ?? '') : value || undefined;
     }
 
     cancel(): void {
