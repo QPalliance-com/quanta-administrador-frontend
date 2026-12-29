@@ -7,35 +7,23 @@ import { MessageService } from 'primeng/api';
 import { CompanyService } from '@/core/services/company.service';
 import { CompaniesActions, CompanyFieldErrorField } from '../actions/companies.actions';
 
-// Códigos de ErrorApplicationEnum (ms-admin) para la validación de identificación -> campo del formulario
-const IDENTIFICATION_ERROR_FIELDS: Record<number, CompanyFieldErrorField> = {
-    60: 'identificationType', // IDENTIFICATION_TYPE_INVALID
-    61: 'verificationDigit', // VERIFICATION_DIGIT_REQUIRED
-    62: 'numberIdentification' // IDENTIFICATION_NUMBER_INVALID_FORMAT
+const FIELD_BY_ERROR_CODE: Record<string, CompanyFieldErrorField> = {
+    'APPLICATION - 03': 'tenantSlug',
+    'APPLICATION - 105': 'tenantSlug',
+    'APPLICATION - 60': 'identificationType',
+    'APPLICATION - 61': 'verificationDigit',
+    'APPLICATION - 62': 'numberIdentification'
 };
 
-/**
- * El backend envía el código como prefijo del mensaje: "APPLICATION - 62: texto".
- * Devuelve el campo asociado y el texto sin prefijo; null si no es un error de identificación.
- */
-function parseIdentificationError(error: any): { field: CompanyFieldErrorField; message: string } | null {
-    const raw = error?.error?.message;
-    if (typeof raw !== 'string') return null;
-    const match = raw.match(/APPLICATION\s*-\s*(\d+)\s*:\s*(.*)/s);
-    if (!match) return null;
-    const field = IDENTIFICATION_ERROR_FIELDS[Number(match[1])];
-    return field ? { field, message: match[2].trim() || raw } : null;
-}
-
-/** Acciones de falla de create/update: toast con el mensaje del backend + error asociado al campo si aplica */
 function saveFailureActions(
     failure: typeof CompaniesActions.createCompanyFailure | typeof CompaniesActions.updateCompanyFailure,
-    error: any
+    error: HttpErrorResponse
 ) {
-    const fieldError = parseIdentificationError(error);
-    const message = fieldError?.message ?? error?.error?.message ?? error.message;
-    return fieldError
-        ? of(failure({ error: message }), CompaniesActions.setFieldError(fieldError))
+    const message: string = error.error?.error?.message ?? error.message;
+    const field = FIELD_BY_ERROR_CODE[error.error?.error?.code];
+
+    return field
+        ? of(failure({ error: message }), CompaniesActions.setFieldError({ field, message }))
         : of(failure({ error: message }));
 }
 

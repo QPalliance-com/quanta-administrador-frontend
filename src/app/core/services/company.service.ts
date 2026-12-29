@@ -12,23 +12,12 @@ export class CompanyService {
 
     constructor(private http: HttpClient) {}
 
-    private extractSubdomain(): string {
-        const host = window.location.hostname;
-        const parts = host.split('.');
-        if (parts.length < 3) return 'dev';
-        return parts[0];
-    }
-
     loadCompanies() {
         return this.http.get<ApiResponse<Company[]>>(`${this.baseUrl}?${this.allStatesQuery}`);
     }
 
     loadCompanyById(id: number) {
         return this.http.get<ApiResponse<Company>>(`${this.baseUrl}/${id}?${this.allStatesQuery}`);
-    }
-
-    loadCompany() {
-        return this.http.get<ApiResponse<Company>>(`${this.baseUrl}/${this.extractSubdomain()}`);
     }
 
     // Manejo local: el 422 de identificación (60/61/62) se mapea al campo del formulario, no al toast global
@@ -38,10 +27,6 @@ export class CompanyService {
 
     updateCompany(company: CompanyRequest) {
         return this.http.put<ApiResponse<Company>>(this.baseUrl, { data: company }, { context: localErrorHandling() });
-    }
-
-    patchCompany(id: number, changes: Partial<Company>) {
-        return this.http.patch<ApiResponse<Company>>(`${this.baseUrl}/${id}`, changes);
     }
 
     deactivateCompany(id: number) {
@@ -54,10 +39,5 @@ export class CompanyService {
 
     private changeState(id: number, operation: 'deactivate' | 'activate') {
         return this.http.patch<void>(`${this.baseUrl}/${id}/${operation}`, null, { context: localErrorHandling() });
-    }
-
-    updateCompanyBySubdomain(company: Company) {
-        const subdomain = this.extractSubdomain();
-        return this.http.put<ApiResponse<Company>>(`${this.baseUrl}/${subdomain}`, company);
     }
 }
