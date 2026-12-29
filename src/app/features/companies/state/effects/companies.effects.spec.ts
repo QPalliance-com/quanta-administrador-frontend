@@ -18,7 +18,7 @@ function rejection(status: number, code: string, message: string): HttpErrorResp
 
 describe('CompaniesEffects: errores al guardar', () => {
     let actions$: Observable<Action>;
-    const service = { createCompany: jest.fn(), updateCompany: jest.fn() };
+    const service = { createCompany: jest.fn(), updateCompany: jest.fn(), deactivateCompany: jest.fn(), activateCompany: jest.fn() };
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -60,6 +60,24 @@ describe('CompaniesEffects: errores al guardar', () => {
             CompaniesActions.createCompanyFailure({ error: 'Mensaje del servidor' }),
             CompaniesActions.setFieldError({ field, message: 'Mensaje del servidor' })
         ]);
+    });
+
+    it('al inactivar informa el mensaje del cuerpo de error', async () => {
+        service.deactivateCompany.mockReturnValue(throwError(() => rejection(409, 'APPLICATION - 92', 'Ya está desactivada')));
+        actions$ = of(CompaniesActions.deactivateCompany({ id: 1 }));
+
+        const action = await firstValueFrom(TestBed.inject(CompaniesEffects).deactivateCompany$);
+
+        expect(action).toEqual(CompaniesActions.deactivateCompanyFailure({ error: 'Ya está desactivada' }));
+    });
+
+    it('al reactivar informa el mensaje del cuerpo de error', async () => {
+        service.activateCompany.mockReturnValue(throwError(() => rejection(422, 'APPLICATION - 106', 'Identificación repetida')));
+        actions$ = of(CompaniesActions.activateCompany({ id: 1 }));
+
+        const action = await firstValueFrom(TestBed.inject(CompaniesEffects).activateCompany$);
+
+        expect(action).toEqual(CompaniesActions.activateCompanyFailure({ error: 'Identificación repetida' }));
     });
 
     it('en la actualización asocia el 422 · 105 al identificador', async () => {
