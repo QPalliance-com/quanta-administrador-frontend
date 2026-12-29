@@ -60,7 +60,7 @@ export class CompanyListComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private destroy$ = new Subject<void>();
 
-    filterFields: string[] = ['companyName', 'legalType', 'email'];
+    filterFields: string[] = ['companyName', 'email'];
     cols!: Column[];
     exportColumns!: ExportColumn[];
 
@@ -84,12 +84,9 @@ export class CompanyListComponent implements OnInit, OnDestroy {
     colTooltips: Record<string, string> = {
         logoUrl: 'Logo de la compañía',
         companyName: 'Nombre legal de la compañía',
-        legalType: 'Tipo de persona jurídica o natural',
         numberIdentification: 'NIT o identificación',
         email: 'Correo electrónico',
         statusLabel: 'Estado de la compañía',
-        sector: 'Sector económico',
-        currency: 'Moneda principal',
         address: 'Dirección principal'
     };
 
@@ -115,7 +112,6 @@ export class CompanyListComponent implements OnInit, OnDestroy {
         this.cols = [
             { field: 'logoUrl', header: 'Logo', customExportHeader: 'Logo' },
             { field: 'companyName', header: 'Nombre', customExportHeader: 'Nombre legal' },
-            { field: 'legalType', header: 'Tipo', customExportHeader: 'Tipo' },
             { field: 'email', header: 'Correo', customExportHeader: 'Correo electrónico' },
             { field: 'statusLabel', header: 'Estado', customExportHeader: 'Estado' }
         ];

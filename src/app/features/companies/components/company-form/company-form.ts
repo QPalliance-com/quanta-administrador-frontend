@@ -72,8 +72,6 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
     private destroy$ = new Subject<void>();
 
     rutFileUrlFile: File | null = null;
-    certificateFileFile: File | null = null;
-    orgChartFileFile: File | null = null;
     logoFile: File | null = null;
 
     form!: FormGroup;
@@ -99,29 +97,6 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         return code ? (IDENTIFICATION_FORMAT_HINTS[code] ?? null) : null;
     }
 
-    legalTypes = [
-        { label: 'Persona Natural', value: 'natural' },
-        { label: 'Persona Jurídica', value: 'juridical' }
-    ];
-    taxRegimes = [
-        { label: 'Régimen Común', value: 'comun' },
-        { label: 'Régimen Simplificado', value: 'simplificado' }
-    ];
-    taxResponsibilities = [
-        { label: 'Responsable de IVA', value: 'iva' },
-        { label: 'No responsable de IVA', value: 'no_iva' }
-    ];
-    sectors = [
-        { label: 'Comercio', value: 'comercio' },
-        { label: 'Servicios', value: 'servicios' },
-        { label: 'Industria', value: 'industria' }
-    ];
-    currencies = [
-        { label: 'Peso Colombiano (COP)', value: 'COP' },
-        { label: 'Dólar (USD)', value: 'USD' },
-        { label: 'Euro (EUR)', value: 'EUR' }
-    ];
-
     onLogoFileChange(event: any): void {
         const file = event.files?.[0];
         if (file) {
@@ -144,22 +119,6 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         if (file) {
             this.rutFileUrlFile = file;
             this.fileToBase64(file).then((base64) => this.form.patchValue({ taxRegistrationDocUrl: base64 }));
-        }
-    }
-
-    onCertificateFileChange(event: any): void {
-        const file = event.files?.[0];
-        if (file) {
-            this.certificateFileFile = file;
-            this.fileToBase64(file).then((base64) => this.form.patchValue({ certificateFile: base64 }));
-        }
-    }
-
-    onOrgChartFileChange(event: any): void {
-        const file = event.files?.[0];
-        if (file) {
-            this.orgChartFileFile = file;
-            this.fileToBase64(file).then((base64) => this.form.patchValue({ orgChartFile: base64 }));
         }
     }
 
@@ -435,12 +394,10 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             lastNames: ['', personNameValidator],
             phone: ['', phoneValidator],
             taxRegistrationDocUrl: [''],
-            certificateFile: [''],
             tenantSlug: ['', tenantSlugValidator],
             website: ['', websiteValidator],
             providerCustomerPmId: ['PENDI'],
             identifyProvider: ['', [requiredTextValidator, maxTextValidator(50)]],
-            orgChartFile: [''],
             address: ['', addressValidator],
             departmentCode: [null, Validators.required],
             cityCode: [null, Validators.required],

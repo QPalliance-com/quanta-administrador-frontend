@@ -7,24 +7,22 @@ export interface Company {
     logoUrl: string; // obligatorio, se imprime en reportes
     companyName: string;
     legalType?: 'natural' | 'juridical'; // persona natural o jurídica
-    documentType?: string;
     identificationType: string; // code del tipo según el país (catálogo identification-types)
     numberIdentification: string;
     verificationDigit: string;
     email: string;
     emailBilling?: string; // email para facturación
-    rutFileUrl?: string; // archivo cargado
+    fullNameBilling?: string;
+    contactPhoneBilling?: string;
+    postalCode?: string;
     taxRegistrationDocUrl?: string;
-    certificateFile?: string; // certificado de existencia y representación legal
-    taxRegime?: string; // desplegable
-    taxResponsibility?: string; // desplegable
+    taxRegistrationDocName?: string;
+    taxRegistrationDocUploadedAt?: string;
     providerCustomerPmId: string;
     identifyProvider: string;
     tenantSlug: string;
-    sector?: string; // sector económico
     website: string;
-    currency?: string; // moneda principal de transacción
-    orgChartFile?: string; // archivo pdf organigrama
+    localCurrency?: string;
     address: string;
     departmentCode: string | null;
     cityCode: string | null;
@@ -34,7 +32,6 @@ export interface Company {
     lastNames?: string;
     phone?: string;
     onBoardingComplete?: boolean;
-    collaboratorsCount?: number; // asignado automáticamente desde Talento Humano
     recordState?: CompanyRecordState;
 }
 
@@ -68,7 +65,6 @@ export interface CompanyRequest {
     fullNameBilling?: string; // nombre completo para facturación, se imprime en reportes
     emailBilling?: string; // email para facturación, se imprime en reportes
     contactPhoneBilling?: string; // teléfono de contacto para facturación, se imprime en reportes
-    collaboratorsCount?: number; // asignado automáticamente desde Talento Humano
 }
 
 const TENANT_SLUG_MAX_LENGTH = 30;
