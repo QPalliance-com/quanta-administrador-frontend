@@ -42,6 +42,7 @@ import {
     STATUS_META,
     TagSeverity,
     daysLeftClass,
+    profileName,
     usagePercent
 } from '../../utils/licence-lot.utils';
 
@@ -121,10 +122,13 @@ export class LicenceLotsListComponent implements OnInit {
     // que es lo que necesita F03 para detectar si hay un lote fusionable.
     lots$ = combineLatest([this.store.select(selectAllLicenceLots), this.status$, this.profile$]).pipe(
         map(([lots, status, profile]) =>
-            lots.filter(
-                (lot: LicenceLot) =>
-                    (status === 'all' || lot.status === status) && (profile === 'all' || lot.roleTypeProfile === profile)
-            )
+            lots
+                .filter(
+                    (lot: LicenceLot) =>
+                        (status === 'all' || lot.status === status) && (profile === 'all' || lot.roleTypeProfile === profile)
+                )
+                // La búsqueda y el orden van por el nombre comercial, no por el código
+                .map((lot) => ({ ...lot, profileName: profileName(lot.roleTypeProfile) }))
         )
     );
     totalLots$ = this.store.select(selectAllLicenceLots).pipe(map((lots) => lots.length));

@@ -1,6 +1,9 @@
 // Valores que acepta ms-admin (VALID_PROFILES). Ojo: el ejemplo de la tarea decía "administrator", pero el backend valida "system_admin"
 export type LicenceProfile = 'system_admin' | 'premium' | 'standard';
 
+// Sin `currency` ms-admin asume USD: la consola siempre envía COP junto al monto
+export type LotCurrency = 'COP' | 'USD';
+
 export type LicenceLotStatus = 'active' | 'expiring' | 'grace_period' | 'expired';
 
 export interface PaymentTypeCatalog {
@@ -69,7 +72,8 @@ export interface CreateLicenceLotDto {
     periodCatalogId: number;
     startDate: string;
     endDate: string | null; // null: el backend lo calcula con la duración del periodo
-    amountCharged: number | null; // USD; con monto > 0 se genera una factura
+    amountCharged: number | null; // en `currency`; con monto > 0 se genera una factura
+    currency: LotCurrency;
     paymentReference: string | null;
     activationNotes: string | null;
 }
@@ -91,6 +95,7 @@ export interface AddLicencesDto {
     paymentTypeCatalogId: number;
     periodCatalogId: number;
     amountCharged: number | null;
+    currency: LotCurrency;
     paymentReference: string | null;
 }
 
@@ -116,6 +121,7 @@ export type ExtendableLot = Pick<LicenceLot, 'id' | 'roleTypeProfile' | 'userCou
 export interface ExtendLicenceLotDto {
     periodCatalogId: number;
     amountCharged: number | null;
+    currency: LotCurrency;
     paymentReference: string | null;
 }
 
@@ -149,6 +155,7 @@ export interface PseCheckoutResult {
     paymentUrl: string;
     preferenceId: string;
     totalAmount: number;
+    currency?: string;
     discountApplied: number;
     period: PeriodRef;
 }
@@ -176,6 +183,7 @@ export interface LicenceLotMovement {
     quantityAdded: number | null;
     paymentType: PaymentTypeRef | null;
     amountCharged: number | null;
+    currency?: string | null; // los movimientos antiguos no la traen: son USD
     paymentReference: string | null;
     activatedBy: string | null;
     eventDate: string; // "2026-10-07T10:21:00", hora local sin zona

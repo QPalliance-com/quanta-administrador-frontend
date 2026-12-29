@@ -34,11 +34,13 @@ import {
     findMergeableLot,
     formatMoney,
     fromIsoDate,
-    fullPeriodAmountUsd,
-    proratedAmountUsd,
+    fullPeriodAmountCop,
+    isCourtesyProfile,
+    monthlyPriceCop,
+    proratedAmountCop,
     remainingDays,
     syncCalculatedAmount,
-    unitPriceUsd
+    unitPriceCop
 } from '../../utils/licence-lot.utils';
 
 @Component({
@@ -77,7 +79,7 @@ export class AddLicencesDrawerComponent implements OnChanges, OnDestroy {
 
     lots: LicenceLot[] = [];
     periods: PeriodCatalog[] = [];
-    plans: Licence[] = []; // precio mensual en USD por perfil (subscription/plans)
+    plans: Licence[] = []; // precio mensual en COP por perfil (subscription/plans)
     form: FormGroup = this.fb.group({
         roleTypeProfile: [null, Validators.required],
         quantityToAdd: [1, [Validators.required, Validators.min(1)]],
@@ -144,9 +146,9 @@ export class AddLicencesDrawerComponent implements OnChanges, OnDestroy {
 
     /** Precio de una licencia por todo el periodo (aplica descuento del periodo). */
     private get unitPrice(): number | null {
-        const monthly = this.plans.find((plan) => plan.licences === this.form.value.roleTypeProfile)?.amountUsd ?? null;
+        const monthly = monthlyPriceCop(this.plans, this.form.value.roleTypeProfile);
         const period = this.selectedPeriod;
-        return monthly !== null && period ? unitPriceUsd(monthly, period) : null;
+        return monthly !== null && period ? unitPriceCop(monthly, period) : null;
     }
 
     /** Días que le quedan al lote fusionable; null si se va a crear un lote nuevo (periodo completo). */
@@ -165,8 +167,8 @@ export class AddLicencesDrawerComponent implements OnChanges, OnDestroy {
 
         const days = this.daysRemaining;
         return days === null
-            ? fullPeriodAmountUsd(unit, quantity, period.durationDays)
-            : proratedAmountUsd(unit, quantity, days, period.durationDays);
+            ? fullPeriodAmountCop(unit, quantity, period.durationDays)
+            : proratedAmountCop(unit, quantity, days, period.durationDays);
     }
 
     get amountBreakdown(): string | null {
@@ -177,8 +179,8 @@ export class AddLicencesDrawerComponent implements OnChanges, OnDestroy {
 
         const days = this.daysRemaining;
         return days === null
-            ? `${quantity} × ${formatMoney(unit)} por licencia (periodo completo)`
-            : `${quantity} × ${formatMoney(unit)} por licencia, prorrateado: ${days} de ${period.durationDays} días restantes del lote`;
+            ? `${quantity} × ${formatMoney(unit, 'COP')} por licencia (periodo completo)`
+            : `${quantity} × ${formatMoney(unit, 'COP')} por licencia, prorrateado: ${days} de ${period.durationDays} días restantes del lote`;
     }
 
     get amountDiffersFromCalculated(): boolean {
@@ -193,8 +195,12 @@ export class AddLicencesDrawerComponent implements OnChanges, OnDestroy {
     }
 
     private refreshAmount(): void {
-        syncCalculatedAmount(this.form.get('amountCharged'), this.calculatedAmount);
+        syncCalculatedAmount(this.form.get('amountCharged'), this.calculatedAmount, this.courtesy);
         this.cdr.markForCheck();
+    }
+
+    get courtesy(): boolean {
+        return isCourtesyProfile(this.form.value.roleTypeProfile);
     }
 
     /** Hay que elegir perfil y periodo para poder anticipar qué hará el backend. */
@@ -244,7 +250,8 @@ export class AddLicencesDrawerComponent implements OnChanges, OnDestroy {
                     quantityToAdd: value.quantityToAdd,
                     paymentTypeCatalogId: value.paymentTypeCatalogId,
                     periodCatalogId: value.periodCatalogId,
-                    amountCharged: value.amountCharged ?? null,
+                    amountCharged: this.courtesy ? null : (value.amountCharged ?? null),
+                    currency: 'COP',
                     paymentReference: value.paymentReference?.trim() || null
                 }
             })

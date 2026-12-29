@@ -37,10 +37,12 @@ import {
     PROFILE_OPTIONS,
     addDays,
     formatMoney,
-    fullPeriodAmountUsd,
+    fullPeriodAmountCop,
+    isCourtesyProfile,
+    monthlyPriceCop,
     syncCalculatedAmount,
     toIsoDate,
-    unitPriceUsd
+    unitPriceCop
 } from '../../utils/licence-lot.utils';
 
 @Component({
@@ -82,7 +84,7 @@ export class LotActivationDrawerComponent implements OnChanges, OnDestroy {
 
     periods: PeriodCatalog[] = [];
     paymentTypes: PaymentTypeCatalog[] = [];
-    plans: Licence[] = []; // precio mensual en USD por perfil (subscription/plans)
+    plans: Licence[] = []; // precio mensual en COP por perfil (subscription/plans)
     form: FormGroup = this.fb.group({
         roleTypeProfile: [null, Validators.required],
         userCount: [1, [Validators.required, Validators.min(1)]],
@@ -144,16 +146,15 @@ export class LotActivationDrawerComponent implements OnChanges, OnDestroy {
         }
     }
 
-    /** Precio mensual por licencia en USD del perfil elegido. */
-    private get monthlyPriceUsd(): number | null {
-        return this.plans.find((plan) => plan.licences === this.form.value.roleTypeProfile)?.amountUsd ?? null;
+    get courtesy(): boolean {
+        return isCourtesyProfile(this.form.value.roleTypeProfile);
     }
 
     /** Precio de una licencia por todo el periodo (aplica descuento del periodo). */
     get unitPrice(): number | null {
-        const monthly = this.monthlyPriceUsd;
+        const monthly = monthlyPriceCop(this.plans, this.form.value.roleTypeProfile);
         const period = this.selectedPeriod;
-        return monthly !== null && period ? unitPriceUsd(monthly, period) : null;
+        return monthly !== null && period ? unitPriceCop(monthly, period) : null;
     }
 
     /** Activación: periodo completo × cantidad de licencias. */
@@ -161,13 +162,13 @@ export class LotActivationDrawerComponent implements OnChanges, OnDestroy {
         const unit = this.unitPrice;
         const quantity: number | null = this.form.value.userCount;
         const period = this.selectedPeriod;
-        return unit !== null && quantity && period ? fullPeriodAmountUsd(unit, quantity, period.durationDays) : null;
+        return unit !== null && quantity && period ? fullPeriodAmountCop(unit, quantity, period.durationDays) : null;
     }
 
     get amountBreakdown(): string | null {
         const unit = this.unitPrice;
         const quantity = this.form.value.userCount;
-        return unit !== null && quantity ? `${quantity} × ${formatMoney(unit)} por licencia (${this.selectedPeriod?.displayName})` : null;
+        return unit !== null && quantity ? `${quantity} × ${formatMoney(unit, 'COP')} por licencia (${this.selectedPeriod?.displayName})` : null;
     }
 
     get amountDiffersFromCalculated(): boolean {
@@ -182,7 +183,7 @@ export class LotActivationDrawerComponent implements OnChanges, OnDestroy {
     }
 
     private refreshAmount(): void {
-        syncCalculatedAmount(this.form.get('amountCharged'), this.calculatedAmount);
+        syncCalculatedAmount(this.form.get('amountCharged'), this.calculatedAmount, this.courtesy);
         this.cdr.markForCheck();
     }
 
@@ -259,7 +260,8 @@ export class LotActivationDrawerComponent implements OnChanges, OnDestroy {
                     periodCatalogId: value.periodCatalogId,
                     startDate: toIsoDate(value.startDate),
                     endDate: null,
-                    amountCharged: value.amountCharged ?? null,
+                    amountCharged: this.courtesy ? null : (value.amountCharged ?? null),
+                    currency: 'COP',
                     paymentReference: value.paymentReference?.trim() || null,
                     activationNotes: value.activationNotes?.trim() || null
                 }

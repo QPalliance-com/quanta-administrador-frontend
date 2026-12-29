@@ -32,7 +32,7 @@ export class LicencesEffects {
                 this.licenceService.updateLicencePrice(id, amount).pipe(
                     map(() => LicencesActions.updateLicencePriceSuccess({ id, amount })),
                     catchError((error) =>
-                        of(LicencesActions.updateLicencePriceFailure({ error: error.message }))
+                        of(LicencesActions.updateLicencePriceFailure({ error: error.error?.message ?? error.message }))
                     )
                 )
             )

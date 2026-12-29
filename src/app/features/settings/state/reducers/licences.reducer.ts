@@ -31,7 +31,7 @@ export const licencesReducer = createReducer(
     on(LicencesActions.updateLicencePrice, (state) => ({ ...state, loading: true, error: null })),
     on(LicencesActions.updateLicencePriceSuccess, (state, { id, amount }) => ({
         ...state,
-        licences: licencesAdapter.updateOne({ id, changes: { amountUsd: amount } }, state.licences),
+        licences: licencesAdapter.updateOne({ id, changes: { amountCop: amount } }, state.licences),
         loading: false
     })),
     on(LicencesActions.updateLicencePriceFailure, (state, { error }) => ({ ...state, error, loading: false })),

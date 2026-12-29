@@ -36,11 +36,13 @@ import {
     calcNewEndDate,
     formatIsoDate,
     formatMoney,
-    fullPeriodAmountUsd,
+    fullPeriodAmountCop,
+    isCourtesyProfile,
+    monthlyPriceCop,
     renewalTypeFor,
     syncCalculatedAmount,
     toIsoDate,
-    unitPriceUsd
+    unitPriceCop
 } from '../../utils/licence-lot.utils';
 
 @Component({
@@ -76,7 +78,7 @@ export class ExtendLotDialogComponent implements OnChanges, OnDestroy {
 
     readonly profileLabels = PROFILE_LABELS;
     periods: PeriodCatalog[] = [];
-    plans: Licence[] = []; // precio mensual en USD por perfil (subscription/plans)
+    plans: Licence[] = []; // precio mensual en COP por perfil (subscription/plans)
     saving$ = this.store.select(selectLicenceLotsSaving);
 
     form: FormGroup = this.fb.group({
@@ -125,21 +127,21 @@ export class ExtendLotDialogComponent implements OnChanges, OnDestroy {
 
     /** Precio de una licencia por todo el periodo elegido (aplica descuento del periodo). */
     private get unitPrice(): number | null {
-        const monthly = this.plans.find((plan) => plan.licences === this.lot?.roleTypeProfile)?.amountUsd ?? null;
+        const monthly = monthlyPriceCop(this.plans, this.lot?.roleTypeProfile);
         const period = this.selectedPeriod;
-        return monthly !== null && period ? unitPriceUsd(monthly, period) : null;
+        return monthly !== null && period ? unitPriceCop(monthly, period) : null;
     }
 
     /** Renovar o reactivar cobra un periodo nuevo completo por todas las licencias del lote (igual que la renovación automática). */
     get calculatedAmount(): number | null {
         const unit = this.unitPrice;
         const period = this.selectedPeriod;
-        return unit !== null && this.lot && period ? fullPeriodAmountUsd(unit, this.lot.userCount, period.durationDays) : null;
+        return unit !== null && this.lot && period ? fullPeriodAmountCop(unit, this.lot.userCount, period.durationDays) : null;
     }
 
     get amountBreakdown(): string | null {
         const unit = this.unitPrice;
-        return unit !== null && this.lot ? `${this.lot.userCount} × ${formatMoney(unit)} por licencia (${this.selectedPeriod?.displayName})` : null;
+        return unit !== null && this.lot ? `${this.lot.userCount} × ${formatMoney(unit, 'COP')} por licencia (${this.selectedPeriod?.displayName})` : null;
     }
 
     get amountDiffersFromCalculated(): boolean {
@@ -154,8 +156,12 @@ export class ExtendLotDialogComponent implements OnChanges, OnDestroy {
     }
 
     private refreshAmount(): void {
-        syncCalculatedAmount(this.form.get('amountCharged'), this.calculatedAmount);
+        syncCalculatedAmount(this.form.get('amountCharged'), this.calculatedAmount, this.courtesy);
         this.cdr.markForCheck();
+    }
+
+    get courtesy(): boolean {
+        return isCourtesyProfile(this.lot?.roleTypeProfile);
     }
 
     get renewalType(): RenewalType | null {
@@ -221,7 +227,8 @@ export class ExtendLotDialogComponent implements OnChanges, OnDestroy {
                 lotId,
                 payload: {
                     periodCatalogId: value.periodCatalogId,
-                    amountCharged: value.amountCharged ?? null,
+                    amountCharged: this.courtesy ? null : (value.amountCharged ?? null),
+                    currency: 'COP',
                     paymentReference: value.paymentReference?.trim() || null
                 }
             })

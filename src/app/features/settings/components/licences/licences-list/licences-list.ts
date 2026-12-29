@@ -13,9 +13,10 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { Menu } from 'primeng/menu';
 import { Actions, ofType } from '@ngrx/effects';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, map, takeUntil } from 'rxjs';
 import { Column } from '@/core/models/table-options.model';
 import { Store } from '@ngrx/store';
+import { formatMoney, isCourtesyProfile, profileName } from '@/features/licence-lots/utils/licence-lot.utils';
 import { LicencesActions } from '../../../state/actions/licences.actions';
 import { selectAllLicences, selectLicencesLoading, selectLicencesError } from '../../../state/selectors/licences.selectors';
 
@@ -44,10 +45,16 @@ export class LicencesListComponent implements OnInit, OnDestroy {
     private actions$ = inject(Actions);
     private destroy$ = new Subject<void>();
 
-    filterFields: string[] = ['licences', 'amountUsd', 'currency'];
+    filterFields: string[] = ['typeName', 'amountCop', 'currency'];
     cols!: Column[];
 
-    licences$ = this.store.select(selectAllLicences);
+    // El nombre comercial viaja en la fila para que la búsqueda, el orden y la exportación no usen el código
+    licences$ = this.store
+        .select(selectAllLicences)
+        .pipe(map((licences) => licences.map((licence) => ({ ...licence, typeName: profileName(licence.licences) }))));
+    readonly formatMoney = formatMoney;
+    readonly profileName = profileName;
+    readonly isCourtesy = isCourtesyProfile;
     loading$ = this.store.select(selectLicencesLoading);
     error$ = this.store.select(selectLicencesError);
     selectedLicence: Licence | null = null;
@@ -59,8 +66,8 @@ export class LicencesListComponent implements OnInit, OnDestroy {
     @ViewChild('rowMenu') rowMenu!: Menu;
 
     colTooltips: Record<string, string> = {
-        licences: 'Tipo de licencia',
-        amountUsd: 'Monto en dólares estadounidenses',
+        typeName: 'Tipo de licencia',
+        amountCop: 'Precio mensual por usuario en pesos colombianos',
         currency: 'Moneda de referencia'
     };
 
@@ -85,13 +92,13 @@ export class LicencesListComponent implements OnInit, OnDestroy {
     }
 
     openPriceDialog(): void {
-        if (!this.selectedLicence) return;
-        this.priceForm.setValue({ amount: this.selectedLicence.amountUsd });
+        if (!this.selectedLicence || isCourtesyProfile(this.selectedLicence.licences)) return;
+        this.priceForm.setValue({ amount: this.selectedLicence.amountCop });
         this.displayPriceDialog = true;
     }
 
     submitPrice(): void {
-        if (this.priceForm.invalid || !this.selectedLicence) return;
+        if (this.priceForm.invalid || !this.selectedLicence || isCourtesyProfile(this.selectedLicence.licences)) return;
         this.store.dispatch(LicencesActions.updateLicencePrice({
             id: this.selectedLicence.id,
             amount: this.priceForm.value.amount
@@ -100,8 +107,8 @@ export class LicencesListComponent implements OnInit, OnDestroy {
 
     private initializeColumns(): void {
         this.cols = [
-            { field: 'licences', header: 'Tipo de Licencia', customExportHeader: 'Tipo de Licencia' },
-            { field: 'amountUsd', header: 'Monto USD', customExportHeader: 'Monto USD' },
+            { field: 'typeName', header: 'Tipo de Licencia', customExportHeader: 'Tipo de Licencia' },
+            { field: 'amountCop', header: 'Precio mensual (COP)', customExportHeader: 'Precio mensual (COP)' },
             { field: 'currency', header: 'Moneda', customExportHeader: 'Moneda' }
         ];
     }
@@ -123,10 +130,6 @@ export class LicencesListComponent implements OnInit, OnDestroy {
     openRowMenu(event: Event, licence: Licence): void {
         this.selectedLicence = licence;
         this.rowMenu.toggle(event);
-    }
-
-    formatPlanName(name: string): string {
-        return name.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
     }
 
     ngOnDestroy(): void {
