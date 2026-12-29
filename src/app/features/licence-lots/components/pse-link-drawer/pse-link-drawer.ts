@@ -27,9 +27,14 @@ import { CatalogsActions } from '../../state/actions/catalogs.actions';
 import { LicenceLotsActions } from '../../state/actions/licence-lots.actions';
 import { selectPeriods } from '../../state/selectors/catalogs.selectors';
 import { selectPseCheckout, selectPseLoading } from '../../state/selectors/licence-lots.selectors';
-import { PROFILE_LABELS, PURCHASABLE_PROFILE_OPTIONS, formatMoney, fullPeriodAmountUsd, unitPriceUsd } from '../../utils/licence-lot.utils';
-
-const COP_FORMAT = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+import {
+    PROFILE_LABELS,
+    PURCHASABLE_PROFILE_OPTIONS,
+    formatMoney,
+    fullPeriodAmountCop,
+    monthlyPriceCop,
+    unitPriceCop
+} from '../../utils/licence-lot.utils';
 
 @Component({
     standalone: true,
@@ -56,7 +61,7 @@ export class PseLinkDrawerComponent implements OnChanges, OnDestroy {
     readonly profileLabels: Record<string, string> = PROFILE_LABELS;
     readonly formatMoney = formatMoney;
     periods: PeriodCatalog[] = [];
-    plans: Licence[] = []; // precio mensual en USD por perfil (subscription/plans)
+    plans: Licence[] = []; // precio mensual en COP por perfil (subscription/plans)
     periods$ = this.store.select(selectPeriods);
     checkout$ = this.store.select(selectPseCheckout);
     loading$ = this.store.select(selectPseLoading);
@@ -105,28 +110,24 @@ export class PseLinkDrawerComponent implements OnChanges, OnDestroy {
 
     /** Precio de una licencia por todo el periodo elegido (aplica descuento del periodo). */
     private get unitPrice(): number | null {
-        const monthly = this.plans.find((plan) => plan.licences === this.form.value.roleTypeProfile)?.amountUsd ?? null;
+        const monthly = monthlyPriceCop(this.plans, this.form.value.roleTypeProfile);
         const period = this.periods.find((item) => item.id === this.form.value.periodCatalogId);
-        return monthly !== null && period ? unitPriceUsd(monthly, period) : null;
+        return monthly !== null && period ? unitPriceCop(monthly, period) : null;
     }
 
-    /** El checkout PSE cobra el periodo completo (B14), sin prorrateo: mismo monto que el backend convierte a COP. */
-    get estimatedAmountUsd(): number | null {
+    /** El checkout PSE cobra el periodo completo (B14), sin prorrateo: mismo monto en COP que calcula el backend. */
+    get estimatedAmountCop(): number | null {
         const unit = this.unitPrice;
         const quantity: number | null = this.form.value.userCount;
         const period = this.periods.find((item) => item.id === this.form.value.periodCatalogId);
-        return unit !== null && quantity && period ? fullPeriodAmountUsd(unit, quantity, period.durationDays) : null;
+        return unit !== null && quantity && period ? fullPeriodAmountCop(unit, quantity, period.durationDays) : null;
     }
 
     get amountBreakdown(): string | null {
         const unit = this.unitPrice;
         const quantity = this.form.value.userCount;
         const period = this.periods.find((item) => item.id === this.form.value.periodCatalogId);
-        return unit !== null && quantity && period ? `${quantity} × ${formatMoney(unit)} por licencia (${period.displayName})` : null;
-    }
-
-    formatCop(amount: number): string {
-        return COP_FORMAT.format(amount);
+        return unit !== null && quantity && period ? `${quantity} × ${formatMoney(unit, 'COP')} por licencia (${period.displayName})` : null;
     }
 
     mailtoHref(paymentUrl: string, profile: string): string | null {

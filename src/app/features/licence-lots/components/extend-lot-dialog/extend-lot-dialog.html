@@ -52,19 +52,19 @@
             </small>
         </div>
 
-        <div class="flex flex-col gap-1">
-            <label for="amountCharged" class="text-sm font-medium text-surface-700 dark:text-surface-200">Monto (USD)</label>
+        <div *ngIf="!courtesy; else courtesyNote" class="flex flex-col gap-1">
+            <label for="amountCharged" class="text-sm font-medium text-surface-700 dark:text-surface-200">Monto (COP)</label>
             <p-inputnumber
                 fluid
                 inputId="amountCharged"
                 formControlName="amountCharged"
                 mode="currency"
-                currency="USD"
+                currency="COP"
                 locale="es-CO"
                 [minFractionDigits]="0"
-                [maxFractionDigits]="2"
+                [maxFractionDigits]="0"
                 [min]="0"
-                placeholder="US$ 0"
+                placeholder="$ 0"
                 [class.ng-invalid]="isInvalid('amountCharged')"
                 [class.ng-dirty]="isInvalid('amountCharged')"
             />
@@ -87,6 +87,9 @@
                 <i class="pi pi-exclamation-circle text-xs"></i>{{ getError('amountCharged') }}
             </small>
         </div>
+        <ng-template #courtesyNote>
+            <small class="text-surface-600 dark:text-surface-300">Licencia de cortesía: no se cobra ni genera factura.</small>
+        </ng-template>
 
         <div class="flex flex-col gap-1">
             <label for="paymentReference" class="text-sm font-medium text-surface-700 dark:text-surface-200">Referencia de pago</label>

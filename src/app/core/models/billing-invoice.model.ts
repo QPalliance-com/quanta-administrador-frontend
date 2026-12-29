@@ -6,7 +6,7 @@ export interface BillingInvoice {
     id: number;
     issueDate: string; // "2026-10-06"
     status: string; // "CHARGED_OK" = cobrada
-    currency: string; // "USD"
+    currency: string; // "COP"; las anteriores al cambio, "USD"
     totalAmount: number;
     description: string | null; // "Compra de licencias premium (10 usuarios)"
     provider: string | null; // forma de pago: manual_transfer, pse, recurring_card, mercadopago

@@ -72,7 +72,7 @@
                 [value]="lots"
                 [loading]="(loading$ | async) ?? false"
                 [paginator]="lots.length > 15"
-                [globalFilterFields]="['roleTypeProfile', 'paymentType.displayName', 'period.displayName']"
+                [globalFilterFields]="['profileName', 'paymentType.displayName', 'period.displayName']"
                 [rows]="15"
                 [scrollable]="true"
                 scrollHeight="flex"
@@ -120,7 +120,7 @@
 
                 <ng-template pTemplate="header">
                     <tr>
-                        <th pSortableColumn="roleTypeProfile">Perfil <p-sortIcon field="roleTypeProfile" /></th>
+                        <th pSortableColumn="profileName">Perfil <p-sortIcon field="profileName" /></th>
                         <th pSortableColumn="userCount">Usuarios <p-sortIcon field="userCount" /></th>
                         <th>Forma de pago</th>
                         <th>Periodo</th>
@@ -135,7 +135,7 @@
 
                 <ng-template pTemplate="body" let-lot>
                     <tr class="group/row transition-colors hover:bg-primary/10 dark:hover:bg-primary/10">
-                        <td class="font-medium">{{ profileLabels[lot.roleTypeProfile] }}</td>
+                        <td class="font-medium">{{ lot.profileName }}</td>
                         <td>{{ lot.userCount }}</td>
                         <td>{{ lot.paymentType.displayName }}</td>
                         <td>{{ lot.period.displayName }}</td>

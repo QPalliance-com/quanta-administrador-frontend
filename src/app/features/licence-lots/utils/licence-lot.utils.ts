@@ -1,13 +1,23 @@
 import type { AbstractControl } from '@angular/forms';
-import type { ExpiringLot, ExtendableLot, LicenceLot, LicenceLotStatus, LicenceProfile, PeriodCatalog, RenewalType } from '@/core/models';
+import type { ExpiringLot, ExtendableLot, Licence, LicenceLot, LicenceLotStatus, LicenceProfile, PeriodCatalog, RenewalType } from '@/core/models';
 
 export type TagSeverity = 'success' | 'warn' | 'danger' | 'secondary';
 
 export const PROFILE_LABELS: Record<LicenceProfile, string> = {
     system_admin: 'Administrador',
     premium: 'Premium',
-    standard: 'Estándar'
+    standard: 'Operativo'
 };
+
+/** Nombre comercial del código de tipo de licencia; un código desconocido se muestra tal cual. */
+export function profileName(code: string): string {
+    return (PROFILE_LABELS as Record<string, string | undefined>)[code] ?? code;
+}
+
+/** system_admin es una licencia de cortesía: se puede entregar, nunca cobrar ni ponerle precio. */
+export function isCourtesyProfile(profile: string | null | undefined): boolean {
+    return profile === 'system_admin';
+}
 
 export const PROFILE_OPTIONS: { label: string; value: LicenceProfile }[] = (
     Object.keys(PROFILE_LABELS) as LicenceProfile[]
@@ -116,20 +126,27 @@ export function groupByUrgency(lots: ExpiringLot[]): UrgencyGroup[] {
         .filter((group) => group.lots.length > 0);
 }
 
-/** Formatea un monto en la moneda indicada (USD por defecto: así se cargan los pagos de lotes). */
-export function formatMoney(amount: number, currency = 'USD'): string {
+/** Formatea un monto en su propia moneda: es obligatoria para no rotular USD lo que es COP (o al revés). */
+export function formatMoney(amount: number, currency: string): string {
     return new Intl.NumberFormat('es-CO', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount);
 }
 
 const DAYS_PER_MONTH = 30;
 const MS_PER_DAY = 86_400_000;
 
+/** Precio mensual en COP del tipo (subscription/plans); null si no se cobra o no hay precio cargado. */
+export function monthlyPriceCop(plans: Licence[], profile: LicenceProfile | null | undefined): number | null {
+    if (!profile || isCourtesyProfile(profile)) return null;
+    return plans.find((plan) => plan.licences === profile)?.amountCop ?? null;
+}
+
 /**
- * Precio en USD de UNA licencia por todo el periodo. Misma regla que `LicencePeriodPricing.unitPrice` del backend:
- * mensual × (días / 30) × (1 − descuento), redondeado al entero.
+ * Precio en COP de UNA licencia por todo el periodo. Misma regla que `LicencePeriodPricing.unitPrice` del backend:
+ * mensual × (días / 30) × (1 − descuento), redondeado al peso. Se divide una sola vez al final para que las mitades
+ * exactas redondeen hacia arriba como en el backend (HALF_UP).
  */
-export function unitPriceUsd(monthlyUsd: number, period: Pick<PeriodCatalog, 'durationDays' | 'discountPct'>): number {
-    return Math.round(((monthlyUsd * period.durationDays) / DAYS_PER_MONTH) * ((100 - period.discountPct) / 100));
+export function unitPriceCop(monthlyCop: number, period: Pick<PeriodCatalog, 'durationDays' | 'discountPct'>): number {
+    return Math.round((monthlyCop * period.durationDays * (100 - period.discountPct)) / (DAYS_PER_MONTH * 100));
 }
 
 function daysBetween(from: Date, to: Date): number {
@@ -144,16 +161,19 @@ export function remainingDays(today: Date, endDate: Date, totalPeriodDays: numbe
 }
 
 /** Monto al sumar licencias a un lote vigente: precio del periodo prorrateado por los días restantes. */
-export function proratedAmountUsd(unitPrice: number, quantity: number, daysRemaining: number, totalPeriodDays: number): number {
+export function proratedAmountCop(unitPrice: number, quantity: number, daysRemaining: number, totalPeriodDays: number): number {
     return Math.round((unitPrice * daysRemaining * quantity) / totalPeriodDays);
 }
 
 /**
  * Rellena el monto calculado mientras el admin no lo haya tocado: si lo escribió a mano (dirty) se respeta.
+ * En una licencia de cortesía se vacía siempre, para que no quede un cobro digitado antes de cambiar el tipo.
  * `emitEvent: false` evita que el propio relleno vuelva a disparar el recálculo.
  */
-export function syncCalculatedAmount(control: AbstractControl | null, calculated: number | null): void {
-    if (!control || control.dirty) return;
+export function syncCalculatedAmount(control: AbstractControl | null, calculated: number | null, courtesy = false): void {
+    if (!control) return;
+    if (courtesy) control.markAsPristine();
+    if (control.dirty) return;
     control.setValue(calculated, { emitEvent: false });
 }
 
@@ -161,12 +181,12 @@ export function syncCalculatedAmount(control: AbstractControl | null, calculated
  * Monto de un periodo completo: es el prorrateo con todos los días restantes. Así el backend cobra la activación,
  * el lote nuevo, la renovación y el checkout PSE, y todo el cálculo pasa por la misma función.
  */
-export function fullPeriodAmountUsd(unitPrice: number, quantity: number, periodDays: number): number {
-    return proratedAmountUsd(unitPrice, quantity, periodDays, periodDays);
+export function fullPeriodAmountCop(unitPrice: number, quantity: number, periodDays: number): number {
+    return proratedAmountCop(unitPrice, quantity, periodDays, periodDays);
 }
 
 /** ms-admin solo deja pagar por PSE perfiles comprables: system_admin es licencia de cortesía (APPLICATION - 41). */
-export const PURCHASABLE_PROFILE_OPTIONS = PROFILE_OPTIONS.filter((option) => option.value !== 'system_admin');
+export const PURCHASABLE_PROFILE_OPTIONS = PROFILE_OPTIONS.filter((option) => !isCourtesyProfile(option.value));
 
 // `| undefined`: el backend puede mandar un eventType que acá no conocemos y la plantilla cae al valor crudo
 export const MOVEMENT_META: Record<string, { label: string; icon: string } | undefined> = {

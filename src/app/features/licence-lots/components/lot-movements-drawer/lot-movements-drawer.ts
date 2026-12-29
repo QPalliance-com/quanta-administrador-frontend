@@ -26,7 +26,6 @@ export class LotMovementsDrawerComponent implements OnChanges {
 
     readonly profileLabels: Record<string, string> = PROFILE_LABELS;
     readonly movementMeta = MOVEMENT_META;
-    readonly formatMoney = formatMoney;
     readonly skeletonRows = Array.from({ length: 3 });
 
     movements = signal<LicenceLotMovement[]>([]);
@@ -53,6 +52,11 @@ export class LotMovementsDrawerComponent implements OnChanges {
                 this.loading.set(false);
             }
         });
+    }
+
+    /** Cada movimiento se muestra en su moneda; los registrados antes de tener `currency` son USD. */
+    movementAmount(movement: LicenceLotMovement): string {
+        return movement.amountCharged !== null ? formatMoney(movement.amountCharged, movement.currency ?? 'USD') : '—';
     }
 
     onVisibleChange(visible: boolean): void {

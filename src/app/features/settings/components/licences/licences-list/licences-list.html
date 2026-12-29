@@ -44,16 +44,17 @@
         <ng-template pTemplate="body" let-licence>
             <tr class="group/row transition-colors hover:bg-primary/10 dark:hover:bg-primary/10 border-l-2 border-l-transparent hover:border-l-primary">
                 <td>
-                    <span class="font-medium">{{ formatPlanName(licence.licences) }}</span>
+                    <span class="font-medium">{{ licence.typeName }}</span>
                 </td>
                 <td>
-                    <span class="font-semibold text-primary">${{ licence.amountUsd | number: '1.2-2' }}</span>
+                    <span class="font-semibold text-primary">{{ formatMoney(licence.amountCop, 'COP') }}</span>
                 </td>
                 <td>
                     <span class="text-surface-700 dark:text-surface-300">{{ licence.currency }}</span>
                 </td>
                 <td class="text-center">
                     <button
+                        *ngIf="!isCourtesy(licence.licences)"
                         pButton
                         icon="pi pi-ellipsis-v"
                         severity="secondary"
@@ -88,19 +89,21 @@
     [(visible)]="displayPriceDialog"
     [modal]="true"
     [style]="{ width: '360px' }"
-    [header]="'Actualizar precio — ' + (selectedLicence ? formatPlanName(selectedLicence.licences) : '')"
+    [header]="'Actualizar precio — ' + (selectedLicence ? profileName(selectedLicence.licences) : '')"
     [draggable]="false"
     [resizable]="false"
 >
     <form [formGroup]="priceForm" (ngSubmit)="submitPrice()" class="flex flex-col gap-4 pt-2">
         <div class="flex flex-col gap-1">
-            <label class="text-sm font-medium text-surface-700 dark:text-surface-200">Precio USD</label>
+            <label for="amount" class="text-sm font-medium text-surface-700 dark:text-surface-200">Precio mensual por usuario (COP)</label>
             <p-inputNumber
+                inputId="amount"
                 formControlName="amount"
                 mode="currency"
-                currency="USD"
-                locale="en-US"
-                [minFractionDigits]="2"
+                currency="COP"
+                locale="es-CO"
+                [minFractionDigits]="0"
+                [maxFractionDigits]="0"
                 [min]="0"
                 class="w-full"
                 [ngClass]="{ 'ng-invalid ng-dirty': priceForm.get('amount')?.invalid && priceForm.get('amount')?.touched }"

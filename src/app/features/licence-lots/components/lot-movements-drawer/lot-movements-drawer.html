@@ -44,7 +44,7 @@
                     <dd class="m-0 font-medium text-right">{{ movement.paymentType?.displayName ?? '—' }}</dd>
 
                     <dt class="text-surface-600 dark:text-surface-300">Monto</dt>
-                    <dd class="m-0 font-medium text-right tabular-nums">{{ movement.amountCharged !== null ? formatMoney(movement.amountCharged) : '—' }}</dd>
+                    <dd class="m-0 font-medium text-right tabular-nums">{{ movementAmount(movement) }}</dd>
 
                     <dt class="text-surface-600 dark:text-surface-300">Referencia</dt>
                     <dd class="m-0 font-medium text-right break-all">{{ movement.paymentReference ?? '—' }}</dd>

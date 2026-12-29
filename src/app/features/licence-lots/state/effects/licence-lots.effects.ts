@@ -78,7 +78,7 @@ export class LicenceLotsEffects {
                     detail:
                         result.action === 'merged'
                             ? `Se agregaron ${(result.newUserCount ?? 0) - (result.previousUserCount ?? 0)} licencias al lote #${result.lotId}` +
-                              (result.proratedAmount ? `. Monto prorrateado: ${formatMoney(result.proratedAmount, result.currency)}` : '')
+                              (result.proratedAmount ? `. Monto prorrateado: ${formatMoney(result.proratedAmount, result.currency ?? 'COP')}` : '')
                             : `Se creó el lote #${result.lotId} con ${result.userCount} licencias porque el periodo difiere del lote vigente`
                 })
             ),
