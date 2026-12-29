@@ -207,12 +207,64 @@ describe('CompanyFormComponent: ubicación por código', () => {
         expect(errorOf('verificationDigit')).toBe('El dígito de verificación es un solo número.');
     });
 
-    it('en edición muestra el error de un dato guardado que hoy es inválido', () => {
+    const { countryCode, ...companyWithoutCountry } = company;
+    const companyWithLegacyContact = {
+        ...companyWithoutCountry,
+        phone: '+57 3001234567',
+        postalCode: 'ABC',
+        contactPhoneBilling: 'ext 12',
+        countryCode
+    } as Company;
+
+    it.each(['phone', 'postalCode', 'contactPhoneBilling'])(
+        'en edición un %s guardado inválido y sin cambios no bloquea el resto',
+        (field) => {
+            create('32');
+            loadSelectedCompany(companyWithLegacyContact);
+
+            type('website', 'https://acme.test');
+
+            expect(errorOf(field)).toBe('');
+            expect(component.form.valid).toBe(true);
+            expect(updatePayload()).toEqual(
+                expect.objectContaining({ phone: '+57 3001234567', postalCode: 'ABC', contactPhoneBilling: 'ext 12' })
+            );
+        }
+    );
+
+    it.each([
+        ['phone', '+57 3009999999', 'Ingresa un teléfono válido.'],
+        ['postalCode', 'ABCD', 'El código postal tiene 6 dígitos.'],
+        ['contactPhoneBilling', 'ext 13', 'Ingresa un teléfono válido.']
+    ])('en edición un %s que cambia sí se valida', (field, value, message) => {
+        create('32');
+        loadSelectedCompany(companyWithLegacyContact);
+
+        type(field, value);
+
+        expect(errorOf(field)).toBe(message);
+        expect(component.form.valid).toBe(false);
+    });
+
+    it('en edición muestra el error de un dato guardado que el servidor siempre valida', () => {
         create('32');
 
-        loadSelectedCompany({ ...company, postalCode: 'ABC' } as Company);
+        loadSelectedCompany({ ...company, names: '123' } as Company);
 
-        expect(errorOf('postalCode')).toBe('El código postal tiene 6 dígitos.');
+        expect(errorOf('names')).toBe('Usa solo letras.');
+    });
+
+    it('en el alta vuelve a validar teléfonos y código postal al cambiar de país', () => {
+        create(null);
+        type('phone', '+52 55 1234 5678');
+        type('contactPhoneBilling', '+52 55 1234 5678');
+        type('postalCode', 'C.P. 6600');
+        expect(errorOf('phone')).toBe('Ingresa un teléfono válido.');
+
+        component.form.get('countryCode')!.setValue('MX');
+        fixture.detectChanges();
+
+        expect(['phone', 'contactPhoneBilling', 'postalCode'].map(errorOf)).toEqual(['', '', '']);
     });
 
     const clearable = ['postalCode', 'fullNameBilling', 'emailBilling', 'contactPhoneBilling'] as const;

@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -19,6 +19,7 @@ import {
     identificationNumberLengthValidator,
     identificationTypeValidator,
     maxTextValidator,
+    onlyIfChanged,
     optionalEmailValidator,
     personNameValidator,
     phoneValidator,
@@ -46,7 +47,9 @@ import { CountriesActions } from '../../state/actions/countries.actions';
 import { selectSelectedCompany, selectCompaniesLoading, selectCompaniesFieldError } from '../../state/selectors/companies.selectors';
 import { selectAllCountries } from '../../state/selectors/countries.selectors';
 
-const COUNTRY_DEPENDENT_FIELDS = ['phone', 'contactPhoneBilling', 'postalCode'];
+const COUNTRY_DEPENDENT_FIELDS = ['phone', 'contactPhoneBilling', 'postalCode'] as const;
+
+type CountryDependentField = (typeof COUNTRY_DEPENDENT_FIELDS)[number];
 
 // Texto de formato por código de tipo de identificación (refleja las reglas del backend, ms-admin V64)
 const IDENTIFICATION_FORMAT_HINTS: Record<string, string> = {
@@ -70,6 +73,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
+    private storedCompany: Company | null = null;
 
     rutFileUrlFile: File | null = null;
     logoFile: File | null = null;
@@ -163,6 +167,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
                     }
 
                     this.companyName.set(company.companyName);
+                    this.storedCompany = company;
                     this.form.patchValue(company);
                     this.form.markAllAsTouched();
                     // El país es inmutable: se usa el de la company, nunca null
@@ -365,6 +370,10 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             );
     }
 
+    private validateWhenChanged(field: CountryDependentField, validator: ValidatorFn): ValidatorFn {
+        return onlyIfChanged(() => this.storedCompany?.[field], validator);
+    }
+
     private suggestTenantSlugFromName(): void {
         this.form
             .get('companyName')!
@@ -392,7 +401,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             email: ['', requiredEmailValidator],
             names: ['', personNameValidator],
             lastNames: ['', personNameValidator],
-            phone: ['', phoneValidator],
+            phone: ['', this.validateWhenChanged('phone', phoneValidator)],
             taxRegistrationDocUrl: [''],
             tenantSlug: ['', tenantSlugValidator],
             website: ['', websiteValidator],
@@ -402,10 +411,10 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             departmentCode: [null, Validators.required],
             cityCode: [null, Validators.required],
             onBoardingComplete: [false],
-            postalCode: ['', [maxTextValidator(10), colombianPostalCodeValidator]],
+            postalCode: ['', [maxTextValidator(10), this.validateWhenChanged('postalCode', colombianPostalCodeValidator)]],
             fullNameBilling: ['', maxTextValidator(200)],
             emailBilling: ['', optionalEmailValidator],
-            contactPhoneBilling: ['', phoneValidator]
+            contactPhoneBilling: ['', this.validateWhenChanged('contactPhoneBilling', phoneValidator)]
         });
 
         this.suggestTenantSlugFromName();

@@ -67,6 +67,10 @@ function isEmail(text: string): boolean {
 const isPhone = (text: string, countryCode: string | null): boolean =>
     countryCode === COLOMBIA ? COLOMBIAN_PHONE.test(text.replace(PHONE_SEPARATORS, '')) : fits(text, 20);
 
+export function onlyIfChanged(storedValue: () => unknown, validator: ValidatorFn): ValidatorFn {
+    return (control) => (textOf(control) === String(storedValue() ?? '').trim() ? null : validator(control));
+}
+
 export const requiredTextValidator = requiredRule('Este campo es requerido');
 
 export const maxTextValidator = (max: number): ValidatorFn => optionalRule(`Máximo ${max} caracteres`, (text) => fits(text, max));

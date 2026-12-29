@@ -6,6 +6,7 @@ import {
     identificationNumberLengthValidator,
     identificationTypeValidator,
     maxTextValidator,
+    onlyIfChanged,
     optionalEmailValidator,
     personNameValidator,
     phoneValidator,
@@ -73,6 +74,13 @@ describe('Validadores de compañía', () => {
         ["o'brien+tag@x-y.com.co", 'ana.maria_1@sub.x.co', 'josé@señal.co'].forEach((value) =>
             expect([value, messageOf(optionalEmailValidator, value)]).toEqual([value, null])
         );
+    });
+
+    it('un validador condicionado solo evalúa el valor que cambió respecto del guardado', () => {
+        const validator = onlyIfChanged(() => ' +57 300 ', phoneValidator);
+
+        expect(messageOf(validator, '+57 300')).toBeNull();
+        expect(messageOf(validator, '+57 301')).toBe('Ingresa un teléfono válido.');
     });
 
     it('en Colombia exige celular, fijo o 60 + 8 dígitos y admite separadores', () => {
