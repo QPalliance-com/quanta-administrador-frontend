@@ -23,12 +23,31 @@ function messageOf(validator: ValidatorFn, value: unknown, countryCode = 'CO'): 
     return validator(control)?.['rule'] ?? null;
 }
 
-const email254 = `${'a'.repeat(248)}@dom.co`.slice(-254);
+const longestLocalPart = 'a'.repeat(64);
+const emailOfLength = (lastLabelLength: number) =>
+    `${longestLocalPart}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(lastLabelLength)}.co`;
+const email254 = emailOfLength(58);
+const email255 = emailOfLength(59);
+const rejectedByServer = [
+    'a,b@x.co',
+    'ana.@x.co',
+    '.ana@x.co',
+    'a..b@x.co',
+    'ana(1)@x.co',
+    'a;b@x.co',
+    '"ana"@x.co',
+    'a@x-.co',
+    'a@-x.co',
+    'a@x..co',
+    'a@b@x.co',
+    `${'a'.repeat(65)}@x.co`,
+    `a@${'b'.repeat(64)}.co`
+];
 
 describe('Validadores de compañía', () => {
     it.each<[string, ValidatorFn, string, unknown[], unknown[]]>([
         ['nombre', companyNameValidator, 'Ingresa el nombre de la compañía.', ['', '   ', 'ab', ' ab ', '!!!', '123', 'a'.repeat(151)], ['abc', 'a'.repeat(150), ' Ñandú ']],
-        ['correo obligatorio', requiredEmailValidator, 'Ingresa un correo válido.', ['', 'no-es-correo', 'a@b', 'a@b.', 'a b@c.co', `a${email254}`], ['a@b.co', email254, ' a@b.co ']],
+        ['correo obligatorio', requiredEmailValidator, 'Ingresa un correo válido.', ['', 'no-es-correo', 'a@b', 'a@b.', 'a b@c.co', email255], ['a@b.co', email254, ' a@b.co ']],
         ['correo opcional', optionalEmailValidator, 'Ingresa un correo válido.', ['a@b'], ['', null, 'a@b.co']],
         ['identificador', tenantSlugValidator, 'El identificador de la empresa admite minúsculas, números, guion y guion bajo, hasta 30 caracteres.', ['', 'Mi Empresa', 'x/../y', '-acme', '_acme', 'a'.repeat(31)], ['a', 'acme_1-b', 'a'.repeat(30)]],
         ['sitio web', websiteValidator, 'Ingresa una URL válida (https://...).', ['no es url', 'ftp://a.co', 'https://', `https://${'a'.repeat(193)}`], ['', null, 'HTTP://a.co', `https://${'a'.repeat(192)}`]],
@@ -42,6 +61,18 @@ describe('Validadores de compañía', () => {
     ])('%s', (_field, validator, message, invalid, valid) => {
         invalid.forEach((value) => expect([value, messageOf(validator, value)]).toEqual([value, message]));
         valid.forEach((value) => expect([value, messageOf(validator, value)]).toEqual([value, null]));
+    });
+
+    it('rechaza los correos que el servidor rechazaría', () => {
+        rejectedByServer.forEach((value) =>
+            expect([value, messageOf(optionalEmailValidator, value)]).toEqual([value, 'Ingresa un correo válido.'])
+        );
+    });
+
+    it('acepta los caracteres que el servidor admite en un correo', () => {
+        ["o'brien+tag@x-y.com.co", 'ana.maria_1@sub.x.co', 'josé@señal.co'].forEach((value) =>
+            expect([value, messageOf(optionalEmailValidator, value)]).toEqual([value, null])
+        );
     });
 
     it('en Colombia exige celular, fijo o 60 + 8 dígitos y admite separadores', () => {

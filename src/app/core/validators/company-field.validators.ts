@@ -4,7 +4,11 @@ type TextCheck = (text: string, countryCode: string | null) => boolean;
 
 const COLOMBIA = 'CO';
 const LETTER = /\p{L}/u;
-const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+const MAX_EMAIL_LENGTH = 254;
+const MAX_LOCAL_PART_LENGTH = 64;
+const MAX_DOMAIN_LABEL_LENGTH = 63;
+const LOCAL_PART = /^[^\s@.,;:()<>[\]\\"]+(\.[^\s@.,;:()<>[\]\\"]+)*$/;
+const DOMAIN_LABEL = /^[^\s@.,;:()<>[\]\\"-]+(-+[^\s@.,;:()<>[\]\\"-]+)*$/;
 const TENANT_SLUG = /^[a-z0-9][a-z0-9_-]{0,29}$/;
 const WEBSITE = /^https?:\/\/\S+$/i;
 const PERSON_NAME = /^[\p{L}\p{M} '’-]*$/u;
@@ -44,7 +48,21 @@ function optionalRule(message: string, isValid: TextCheck): ValidatorFn {
 
 const fits = (text: string, max: number): boolean => text.length <= max;
 
-const isEmail = (text: string): boolean => fits(text, 254) && EMAIL.test(text);
+const isLocalPart = (text: string): boolean => fits(text, MAX_LOCAL_PART_LENGTH) && LOCAL_PART.test(text);
+
+const isDomainLabel = (label: string): boolean => fits(label, MAX_DOMAIN_LABEL_LENGTH) && DOMAIN_LABEL.test(label);
+
+function isDomain(text: string): boolean {
+    const labels = text.split('.');
+
+    return labels.length > 1 && labels.every(isDomainLabel);
+}
+
+function isEmail(text: string): boolean {
+    const [localPart, domain, ...extraParts] = text.split('@');
+
+    return fits(text, MAX_EMAIL_LENGTH) && !extraParts.length && isLocalPart(localPart) && isDomain(domain ?? '');
+}
 
 const isPhone = (text: string, countryCode: string | null): boolean =>
     countryCode === COLOMBIA ? COLOMBIAN_PHONE.test(text.replace(PHONE_SEPARATORS, '')) : fits(text, 20);
