@@ -13,7 +13,7 @@ export function buildNumberValidator(type: IdentificationType | null | undefined
         if (!regex) return null;
         const value = control.value;
         if (value === null || value === undefined || value === '') return null; // required se encarga de vacíos
-        return regex.test(String(value).toUpperCase()) ? null : { pattern: true };
+        return regex.test(String(value).trim().toUpperCase()) ? null : { pattern: true };
     };
 }
 

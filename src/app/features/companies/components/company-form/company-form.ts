@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -12,6 +12,23 @@ import { City, Department } from '@/core/models/department-city.model';
 import { IdentificationType } from '@/core/models/identification-type.model';
 import { Timezone } from '@/core/models/timezone.model';
 import { buildNumberValidator } from '@/core/validators/identification-number.validator';
+import {
+    addressValidator,
+    colombianPostalCodeValidator,
+    companyNameValidator,
+    identificationNumberLengthValidator,
+    identificationTypeValidator,
+    maxTextValidator,
+    onlyIfChanged,
+    optionalEmailValidator,
+    personNameValidator,
+    phoneValidator,
+    requiredEmailValidator,
+    requiredTextValidator,
+    tenantSlugValidator,
+    verificationDigitValidator,
+    websiteValidator
+} from '@/core/validators/company-field.validators';
 import { ToastModule } from 'primeng/toast';
 import { SelectModule } from 'primeng/select';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -29,6 +46,10 @@ import { CompaniesActions } from '../../state/actions/companies.actions';
 import { CountriesActions } from '../../state/actions/countries.actions';
 import { selectSelectedCompany, selectCompaniesLoading, selectCompaniesFieldError } from '../../state/selectors/companies.selectors';
 import { selectAllCountries } from '../../state/selectors/countries.selectors';
+
+const COUNTRY_DEPENDENT_FIELDS = ['phone', 'contactPhoneBilling', 'postalCode'] as const;
+
+type CountryDependentField = (typeof COUNTRY_DEPENDENT_FIELDS)[number];
 
 // Texto de formato por código de tipo de identificación (refleja las reglas del backend, ms-admin V64)
 const IDENTIFICATION_FORMAT_HINTS: Record<string, string> = {
@@ -52,10 +73,9 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
+    private storedCompany: Company | null = null;
 
     rutFileUrlFile: File | null = null;
-    certificateFileFile: File | null = null;
-    orgChartFileFile: File | null = null;
     logoFile: File | null = null;
 
     form!: FormGroup;
@@ -80,29 +100,6 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         const code = this.selectedType()?.code;
         return code ? (IDENTIFICATION_FORMAT_HINTS[code] ?? null) : null;
     }
-
-    legalTypes = [
-        { label: 'Persona Natural', value: 'natural' },
-        { label: 'Persona Jurídica', value: 'juridical' }
-    ];
-    taxRegimes = [
-        { label: 'Régimen Común', value: 'comun' },
-        { label: 'Régimen Simplificado', value: 'simplificado' }
-    ];
-    taxResponsibilities = [
-        { label: 'Responsable de IVA', value: 'iva' },
-        { label: 'No responsable de IVA', value: 'no_iva' }
-    ];
-    sectors = [
-        { label: 'Comercio', value: 'comercio' },
-        { label: 'Servicios', value: 'servicios' },
-        { label: 'Industria', value: 'industria' }
-    ];
-    currencies = [
-        { label: 'Peso Colombiano (COP)', value: 'COP' },
-        { label: 'Dólar (USD)', value: 'USD' },
-        { label: 'Euro (EUR)', value: 'EUR' }
-    ];
 
     onLogoFileChange(event: any): void {
         const file = event.files?.[0];
@@ -129,41 +126,19 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         }
     }
 
-    onCertificateFileChange(event: any): void {
-        const file = event.files?.[0];
-        if (file) {
-            this.certificateFileFile = file;
-            this.fileToBase64(file).then((base64) => this.form.patchValue({ certificateFile: base64 }));
-        }
-    }
-
-    onOrgChartFileChange(event: any): void {
-        const file = event.files?.[0];
-        if (file) {
-            this.orgChartFileFile = file;
-            this.fileToBase64(file).then((base64) => this.form.patchValue({ orgChartFile: base64 }));
-        }
-    }
-
     isInvalid(fieldName: string): boolean {
         const field = this.form.get(fieldName);
-        return !!(field && field.invalid && (field.dirty || field.touched));
+        return !!(field?.errors && (field.dirty || field.touched));
     }
 
     getError(fieldName: string): string {
         const control = this.form.get(fieldName);
         if (!control || !control.errors) return '';
 
-        // Error del backend (422 60/61/62) asociado al campo; se limpia al volver a validar el control
         if (control.errors['server']) return control.errors['server'];
+        if (control.errors['rule']) return control.errors['rule'];
         if (control.errors['required']) return 'Este campo es requerido';
         if (control.errors['pattern']) return 'El formato no es válido para el tipo de identificación seleccionado';
-        if (control.errors['email']) return 'Ingresa un correo válido';
-        if (control.errors['min']) return `El valor mínimo es ${control.errors['min'].min}`;
-        if (control.errors['minlength'])
-            return `Mínimo ${control.errors['minlength'].requiredLength} caracteres`;
-        if (control.errors['maxlength'])
-            return `Máximo ${control.errors['maxlength'].requiredLength} caracteres`;
 
         return 'Este campo es inválido';
     }
@@ -179,6 +154,7 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             this.companyId = +id;
             // El país es inmutable: sin preselección y deshabilitado (no viaja en form.value)
             this.form.get('countryCode')!.reset({ value: null, disabled: true });
+            this.form.get('tenantSlug')!.disable();
             this.store.dispatch(CompaniesActions.loadCompany({ id: this.companyId }));
 
             this.store.select(selectSelectedCompany)
@@ -191,7 +167,9 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
                     }
 
                     this.companyName.set(company.companyName);
+                    this.storedCompany = company;
                     this.form.patchValue(company);
+                    this.form.markAllAsTouched();
                     // El país es inmutable: se usa el de la company, nunca null
                     if (company.countryCode) {
                         this.store.dispatch(DepartmentCityActions.loadDepartments({ countryCode: company.countryCode }));
@@ -249,7 +227,8 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
                 }
             });
 
-        // 422 del backend (60/61/62) -> error en el campo correspondiente
+        this.revalidateOnCountryChange();
+
         this.store
             .select(selectCompaniesFieldError)
             .pipe(filter(Boolean), takeUntil(this.destroy$))
@@ -337,12 +316,12 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         this.selectedType.set(type);
 
         const number = this.form.get('numberIdentification')!;
-        number.setValidators([Validators.required, buildNumberValidator(type)]);
+        number.setValidators([identificationNumberLengthValidator, buildNumberValidator(type)]);
         number.updateValueAndValidity({ emitEvent: false });
 
         const digit = this.form.get('verificationDigit')!;
         if (type?.hasVerificationDigit) {
-            digit.setValidators(Validators.required);
+            digit.setValidators([requiredTextValidator, verificationDigitValidator]);
         } else {
             digit.clearValidators();
             if (type) digit.setValue('', { emitEvent: false });
@@ -382,48 +361,63 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
         this.router.navigate(['/companies/list']);
     }
 
+    private revalidateOnCountryChange(): void {
+        this.form
+            .get('countryCode')!
+            .valueChanges.pipe(takeUntil(this.destroy$))
+            .subscribe(() =>
+                COUNTRY_DEPENDENT_FIELDS.forEach((field) => this.form.get(field)!.updateValueAndValidity({ emitEvent: false }))
+            );
+    }
+
+    private validateWhenChanged(field: CountryDependentField, validator: ValidatorFn): ValidatorFn {
+        return onlyIfChanged(() => this.storedCompany?.[field], validator);
+    }
+
+    private suggestTenantSlugFromName(): void {
+        this.form
+            .get('companyName')!
+            .valueChanges.pipe(takeUntil(this.destroy$), distinctUntilChanged())
+            .subscribe((companyName) => this.suggestTenantSlug(companyName));
+    }
+
+    private suggestTenantSlug(companyName: string | null): void {
+        const slug = this.form.get('tenantSlug')!;
+        if (this.isEditMode || slug.dirty) return;
+
+        slug.setValue(generateTenantSlug(companyName ?? ''), { emitEvent: false });
+    }
+
     private buildForm(): void {
         this.form = this.fb.group({
             id: [null],
             countryCode: ['CO', Validators.required],
             logoUrl: [''],
-            companyName: ['', Validators.required],
-            identificationType: [null, Validators.required],
-            numberIdentification: ['', Validators.required],
+            companyName: ['', companyNameValidator],
+            identificationType: [null, identificationTypeValidator],
+            numberIdentification: ['', identificationNumberLengthValidator],
             verificationDigit: [''],
             timeZone: [null],
-            email: ['', [Validators.required, Validators.email]],
-            names: [''],
-            lastNames: [''],
-            phone: [''],
+            email: ['', requiredEmailValidator],
+            names: ['', personNameValidator],
+            lastNames: ['', personNameValidator],
+            phone: ['', this.validateWhenChanged('phone', phoneValidator)],
             taxRegistrationDocUrl: [''],
-            certificateFile: [''],
-            tenantSlug: ['', Validators.required],
-            website: [''],
+            tenantSlug: ['', tenantSlugValidator],
+            website: ['', websiteValidator],
             providerCustomerPmId: ['PENDI'],
-            identifyProvider: ['', Validators.required],
-            orgChartFile: [''],
-            address: ['', Validators.required],
+            identifyProvider: ['', [requiredTextValidator, maxTextValidator(50)]],
+            address: ['', addressValidator],
             departmentCode: [null, Validators.required],
             cityCode: [null, Validators.required],
             onBoardingComplete: [false],
-            postalCode: [''],
-            fullNameBilling: [''],
-            emailBilling: ['', Validators.email],
-            contactPhoneBilling: ['']
+            postalCode: ['', [maxTextValidator(10), this.validateWhenChanged('postalCode', colombianPostalCodeValidator)]],
+            fullNameBilling: ['', maxTextValidator(200)],
+            emailBilling: ['', optionalEmailValidator],
+            contactPhoneBilling: ['', this.validateWhenChanged('contactPhoneBilling', phoneValidator)]
         });
 
-        this.form
-            .get('companyName')
-            ?.valueChanges.pipe(takeUntil(this.destroy$), distinctUntilChanged())
-            .subscribe((companyName) => {
-                if (companyName) {
-                    this.form.patchValue(
-                        { tenantSlug: generateTenantSlug(companyName) },
-                        { emitEvent: false }
-                    );
-                }
-            });
+        this.suggestTenantSlugFromName();
     }
 
     onUpload(_event: UploadEvent): void {}
@@ -439,8 +433,20 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             return;
         }
 
-        const formData = this.form.value;
-        const companyRequest: CompanyRequest = {
+        const formData = this.form.getRawValue();
+        const companyRequest = this.toCompanyRequest(formData);
+
+        if (this.isEditMode && this.companyId) {
+            companyRequest.id = this.companyId;
+            this.store.dispatch(CompaniesActions.updateCompany({ company: companyRequest }));
+        } else {
+            companyRequest.countryCode = formData.countryCode;
+            this.store.dispatch(CompaniesActions.createCompany({ company: companyRequest }));
+        }
+    }
+
+    private toCompanyRequest(formData: any): CompanyRequest {
+        return {
             logoUrl: formData.logoUrl,
             companyName: formData.companyName,
             identificationType: formData.identificationType,
@@ -455,25 +461,20 @@ export class CompanyFormComponent implements OnInit, OnDestroy {
             address: formData.address,
             departmentCode: formData.departmentCode,
             cityCode: formData.cityCode,
-            // El control puede estar deshabilitado (una sola zona): form.value no lo incluye, se lee directo
-            timeZone: this.form.get('timeZone')!.value || undefined,
+            timeZone: formData.timeZone || undefined,
             names: formData.names,
             lastNames: formData.lastNames,
             phone: formData.phone,
             onBoardingComplete: formData.onBoardingComplete ?? false,
-            postalCode: formData.postalCode || undefined,
-            fullNameBilling: formData.fullNameBilling || undefined,
-            emailBilling: formData.emailBilling || undefined,
-            contactPhoneBilling: formData.contactPhoneBilling || undefined
+            postalCode: this.clearableValue(formData.postalCode),
+            fullNameBilling: this.clearableValue(formData.fullNameBilling),
+            emailBilling: this.clearableValue(formData.emailBilling),
+            contactPhoneBilling: this.clearableValue(formData.contactPhoneBilling)
         };
+    }
 
-        if (this.isEditMode && this.companyId) {
-            companyRequest.id = this.companyId;
-            this.store.dispatch(CompaniesActions.updateCompany({ company: companyRequest }));
-        } else {
-            companyRequest.countryCode = formData.countryCode;
-            this.store.dispatch(CompaniesActions.createCompany({ company: companyRequest }));
-        }
+    private clearableValue(value: string | null): string | undefined {
+        return this.isEditMode ? (value ?? '') : value || undefined;
     }
 
     cancel(): void {

@@ -68,7 +68,6 @@
                     <img *ngIf="company.logoUrl" [src]="company.logoUrl" alt="Logo" class="w-8 h-8 object-contain rounded" />
                 </td>
                 <td>{{ company.companyName }}</td>
-                <td>{{ company.legalType === 'juridical' ? 'Jurídica' : 'Natural' }}</td>
                 <td>{{ company.email }}</td>
                 <td>
                     <p-tag [value]="company.statusLabel" [severity]="isInactive(company) ? 'danger' : 'success'" />
@@ -137,12 +136,8 @@
 
         <div class="grid grid-cols-2 gap-4">
             <div class="flex flex-col gap-1">
-                <span class="text-xs text-surface-400 uppercase tracking-wide">Tipo</span>
-                <span class="text-sm font-medium text-surface-700 dark:text-surface-200">{{ selectedCompany.legalType === 'juridical' ? 'Jurídica' : 'Natural' }}</span>
-            </div>
-            <div class="flex flex-col gap-1">
                 <span class="text-xs text-surface-400 uppercase tracking-wide">Identificación</span>
-                <span class="text-sm font-medium text-surface-700 dark:text-surface-200">{{ selectedCompany.identificationType || selectedCompany.documentType || '—' }}</span>
+                <span class="text-sm font-medium text-surface-700 dark:text-surface-200">{{ selectedCompany.identificationType || '—' }}</span>
             </div>
             <div class="flex flex-col gap-1">
                 <span class="text-xs text-surface-400 uppercase tracking-wide">NIT</span>
@@ -150,8 +145,8 @@
             </div>
             <div class="flex flex-col gap-1">
                 <span class="text-xs text-surface-400 uppercase tracking-wide">RUT</span>
-                <a *ngIf="selectedCompany.taxRegistrationDocUrl || selectedCompany.rutFileUrl" [href]="selectedCompany.taxRegistrationDocUrl || selectedCompany.rutFileUrl" target="_blank" class="text-sm font-medium text-primary">Ver archivo</a>
-                <span *ngIf="!selectedCompany.taxRegistrationDocUrl && !selectedCompany.rutFileUrl" class="text-sm font-medium text-surface-700 dark:text-surface-200">—</span>
+                <a *ngIf="selectedCompany.taxRegistrationDocUrl" [href]="selectedCompany.taxRegistrationDocUrl" target="_blank" class="text-sm font-medium text-primary">Ver archivo</a>
+                <span *ngIf="!selectedCompany.taxRegistrationDocUrl" class="text-sm font-medium text-surface-700 dark:text-surface-200">—</span>
             </div>
             <div class="flex flex-col gap-1">
                 <span class="text-xs text-surface-400 uppercase tracking-wide">Website</span>

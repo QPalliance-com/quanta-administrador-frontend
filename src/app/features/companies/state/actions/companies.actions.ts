@@ -1,7 +1,7 @@
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import { Company, CompanyRequest } from '@/core/models/company.model';
 
-export type CompanyFieldErrorField = 'identificationType' | 'verificationDigit' | 'numberIdentification';
+export type CompanyFieldErrorField = 'identificationType' | 'verificationDigit' | 'numberIdentification' | 'tenantSlug';
 
 export const CompaniesActions = createActionGroup({
     source: 'Companies',
@@ -30,7 +30,6 @@ export const CompaniesActions = createActionGroup({
         'Activate Company Success': props<{ id: number }>(),
         'Activate Company Failure': props<{ error: string }>(),
 
-        // Error de validación de identificación (422 códigos 60/61/62) asociado a un campo del formulario
         'Set Field Error': props<{ field: CompanyFieldErrorField; message: string }>(),
 
         'Clear Selected Company': emptyProps(),

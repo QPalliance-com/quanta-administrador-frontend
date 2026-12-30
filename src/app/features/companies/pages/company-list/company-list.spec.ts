@@ -72,7 +72,7 @@ describe('CompanyListComponent: estado', () => {
     it('muestra la columna Estado con Activa e Inactiva', () => {
         const text = fixture.nativeElement.textContent;
 
-        expect(component.cols.map((col) => col.header)).toContain('Estado');
+        expect(component.cols.map((col) => col.header)).toEqual(['Logo', 'Nombre', 'Correo', 'Estado']);
         expect(text).toContain('Activa');
         expect(text).toContain('Inactiva');
     });
